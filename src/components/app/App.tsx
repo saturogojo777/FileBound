@@ -335,7 +335,7 @@ const STR = {
     aboutSub: 'Free & open source (AGPL-3.0)',
     privacy: 'Privacy',
     privacySub: 'Nothing ever uploads — read how',
-    versionLine: 'FileBound 1.1 · Made to never upload',
+    versionLine: 'FileBound 1.1.1 · Made to never upload',
     backAria: 'Back to all tools',
     loadingTool: 'Loading tool…',
     splashTagline: 'Your desk, in your pocket.',
@@ -403,7 +403,7 @@ const STR = {
     aboutSub: 'مفت اور اوپن سورس (AGPL-3.0)',
     privacy: 'رازداری',
     privacySub: 'کچھ بھی اپلوڈ نہیں ہوتا — طریقہ پڑھیں',
-    versionLine: 'FileBound 1.1 · کبھی اپلوڈ نہ کرنے کے لیے بنایا گیا',
+    versionLine: 'FileBound 1.1.1 · کبھی اپلوڈ نہ کرنے کے لیے بنایا گیا',
     backAria: 'تمام ٹولز پر واپس',
     loadingTool: 'ٹول لوڈ ہو رہا ہے…',
     splashTagline: 'آپ کی میز، آپ کی جیب میں۔',
@@ -1485,7 +1485,11 @@ export default function App() {
       )}
 
       <div ref={scrollRef} className="fb-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div key={screenKey} className="fb-screen-in px-5 pt-6 pb-10">
+        <div
+          key={screenKey}
+          className="fb-screen-in px-5 pb-10"
+          style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}
+        >
           {activeTool ? (
             <ToolScreen tool={activeTool} lang={lang} onBack={backFromTool} />
           ) : tab === 'home' ? (

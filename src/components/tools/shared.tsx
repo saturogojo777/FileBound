@@ -203,8 +203,8 @@ export function PasswordInline({
 
   return (
     <div className="mt-2 flex flex-wrap items-end gap-2">
-      <div className="min-w-52 flex-1">
-        <label className={labelClass} htmlFor={`pw-${entry.id}`}>
+      <div className="min-w-0 flex-1 basis-48">
+        <label className={`${labelClass} [overflow-wrap:anywhere]`} htmlFor={`pw-${entry.id}`}>
           Password to open “{entry.name}”
         </label>
         <input
@@ -244,7 +244,7 @@ export function EntryRow({
   extra?: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-rule bg-paper px-4 py-3">
+    <div className="w-full min-w-0 rounded-xl border border-rule bg-paper px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink" title={entry.name}>
           {entry.name}

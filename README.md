@@ -83,7 +83,7 @@ The web app at `/app` is also packaged as a native Android app
 no server is contacted at runtime). GitHub Actions builds it on
 `arena/8b3dda08-filebound` changes (`.github/workflows/android.yml`).
 
-Latest APK: https://github.com/saturogojo777/FileBound/releases/download/app-v1.1.0/FileBound.apk
+Latest APK: https://github.com/saturogojo777/FileBound/releases/download/app-v1.1.1/FileBound.apk
 
 It is a debug-signed build, so Android will ask you to allow installs
 from this source the first time — that is expected for sideloaded APKs.

@@ -147,7 +147,7 @@ export default function MergeTool() {
                 }}
                 className="list-none"
               >
-                <div className="flex gap-3">
+                <div className="flex gap-2 sm:gap-3">
                   <div
                     aria-hidden="true"
                     title="Drag to reorder"
@@ -159,10 +159,10 @@ export default function MergeTool() {
                     <img
                       src={thumbs[entry.id]}
                       alt=""
-                      className="h-20 w-14 shrink-0 rounded border border-rule bg-white object-cover object-top"
+                      className="h-16 w-11 shrink-0 rounded border border-rule bg-white object-cover object-top sm:h-20 sm:w-14"
                     />
                   ) : (
-                    <div className="flex h-20 w-14 shrink-0 items-center justify-center rounded border border-dashed border-rule bg-paper text-[10px] font-semibold text-ink/40">
+                    <div className="flex h-16 w-11 shrink-0 items-center justify-center rounded border border-dashed border-rule bg-paper text-[10px] font-semibold text-ink/40 sm:h-20 sm:w-14">
                       PDF
                     </div>
                   )}
