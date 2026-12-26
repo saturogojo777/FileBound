@@ -36,6 +36,30 @@ function track(page: import('@playwright/test').Page): SeenRequest[] {
   return seen;
 }
 
+/**
+ * Upload via the hidden file input and wait for the intake row.
+ * Islands hydrate lazily (client:visible), so a setInputFiles that
+ * lands pre-hydration dispatches to a handler-less DOM input — wait
+ * for network idle first, and retry once if the entry didn't render
+ * (the retry only happens when the first attempt truly didn't take).
+ */
+async function uploadAndWait(
+  page: import('@playwright/test').Page,
+  files: string | string[],
+  waitText: string | RegExp,
+): Promise<void> {
+  const input = page.locator('input[type="file"]').first();
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await input.setInputFiles(files);
+  const row = page.getByText(waitText).first();
+  try {
+    await expect(row).toBeVisible({ timeout: 5_000 });
+  } catch {
+    await input.setInputFiles(files);
+    await expect(row).toBeVisible({ timeout: 20_000 });
+  }
+}
+
 function assertPrivate(seen: SeenRequest[], baseURL: string, label: string) {
   // data:/blob: URLs are created locally by definition — they cannot
   // leave the device, so only http(s) to a foreign origin counts.
@@ -85,11 +109,7 @@ test.describe('privacy gate: nothing leaves the device', () => {
             : route === '/ocr/'
               ? [SCANNED]
               : [SAMPLE];
-      await page.locator('input[type="file"]').first().setInputFiles(files);
-      // Intake completes when the file row renders its name.
-      await expect(page.getByText(/sample\.(pdf|png)|scanned\.pdf/).first()).toBeVisible({
-        timeout: 20_000,
-      });
+      await uploadAndWait(page, files, /sample\.(pdf|png)|scanned\.pdf/);
       await page.waitForLoadState('networkidle').catch(() => undefined);
       assertPrivate(seen, base, route);
     });
@@ -99,8 +119,7 @@ test.describe('privacy gate: nothing leaves the device', () => {
     const base = testInfo.project.use.baseURL ?? 'http://localhost:4321';
     const seen = track(page);
     await page.goto('/merge/');
-    await page.locator('input[type="file"]').first().setInputFiles(LOCKED);
-    await expect(page.getByText('Password to open')).toBeVisible({ timeout: 20_000 });
+    await uploadAndWait(page, LOCKED, 'Password to open');
     await page.locator('input[type="password"]').fill('test1234');
     await page.getByRole('button', { name: 'Unlock' }).click();
     await page.waitForTimeout(1500);
@@ -113,8 +132,7 @@ test.describe('privacy gate: nothing leaves the device', () => {
     const base = testInfo.project.use.baseURL ?? 'http://localhost:4321';
     const seen = track(page);
     await page.goto('/compress/');
-    await page.locator('input[type="file"]').first().setInputFiles(SAMPLE);
-    await expect(page.getByText('sample.pdf').first()).toBeVisible({ timeout: 20_000 });
+    await uploadAndWait(page, SAMPLE, 'sample.pdf');
     await page.waitForLoadState('networkidle').catch(() => undefined);
     const heavy = seen.filter((r) => r.url.includes('.wasm') || r.url.includes('compress.worker'));
     expect(heavy, 'Ghostscript engine must be lazy').toEqual([]);
@@ -125,8 +143,7 @@ test.describe('privacy gate: nothing leaves the device', () => {
     const base = testInfo.project.use.baseURL ?? 'http://localhost:4321';
     const seen = track(page);
     await page.goto('/ocr/');
-    await page.locator('input[type="file"]').first().setInputFiles(SCANNED);
-    await expect(page.getByText('scanned.pdf').first()).toBeVisible({ timeout: 20_000 });
+    await uploadAndWait(page, SCANNED, 'scanned.pdf');
     await page.waitForLoadState('networkidle').catch(() => undefined);
     const heavy = seen.filter(
       (r) => r.url.includes('/tesseract/') || r.url.includes('traineddata'),
