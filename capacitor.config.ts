@@ -12,6 +12,11 @@ const config: CapacitorConfig = {
   appName: 'FileBound',
   webDir: 'dist',
   backgroundColor: '#F3F1EC',
+  server: {
+    // Load the app shell file directly. Extension-less paths (e.g. /app/)
+    // fall back to the root index.html in the WebView server and loop.
+    startPath: '/app/index.html',
+  },
   android: {
     // Capacitor serves the bundle on the https scheme by default, which
     // keeps module workers / service-worker semantics closest to the web.

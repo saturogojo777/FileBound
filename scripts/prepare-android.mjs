@@ -1,8 +1,14 @@
 #!/usr/bin/env node
 /**
  * After `cap sync android`, replace the bundled root index.html with a
- * redirect to the app shell (/app/) so the APK opens the FileBound app
- * design instead of the marketing homepage (dist/index.html).
+ * redirect to the app shell so the APK opens the FileBound app design
+ * instead of the marketing homepage (dist/index.html).
+ *
+ * The target MUST be the explicit file `./app/index.html`: extension-less
+ * paths like `./app/` fall back to the root index.html inside the
+ * WebView's local server, which made the redirect page reload itself
+ * forever (stuck on "Opening FileBound…").
+ *
  * Run: node scripts/prepare-android.mjs   (CI runs this after cap sync)
  */
 import { writeFileSync } from 'node:fs';
@@ -17,7 +23,7 @@ const html = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="refresh" content="0; url=./app/" />
+    <meta http-equiv="refresh" content="0; url=./app/index.html" />
     <title>FileBound</title>
     <style>
       body {
@@ -35,11 +41,11 @@ const html = `<!doctype html>
   <body>
     <p>Opening FileBound…</p>
     <script>
-      location.replace('./app/');
+      location.replace('./app/index.html');
     </script>
   </body>
 </html>
 `;
 
 writeFileSync(target, html);
-console.log('[prepare-android] APK start page now redirects to /app/');
+console.log('[prepare-android] APK start page now redirects to /app/index.html');

@@ -5,6 +5,9 @@ import type { ToolDef } from '../../data/tools';
 import { formatFileSize } from '../../lib/download';
 import { SavedFilesStore } from '../../lib/files-store';
 import type { SavedFile } from '../../lib/files-store';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 
 /**
  * FileBound app shell (/app) — the installable, mobile-first face of the
@@ -261,6 +264,18 @@ function timeAgo(ts: number): string {
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}h ago`;
   return `${Math.floor(h / 24)}d ago`;
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      resolve(result.split(',')[1] ?? '');
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read file'));
+    reader.readAsDataURL(blob);
+  });
 }
 
 function greetingForHour(hour: number): string {
@@ -783,7 +798,7 @@ function SettingsScreen(props: SettingsProps) {
         style={{ animationDelay: '240ms' }}
       >
         <a
-          href="/about/"
+          href="/about/index.html"
           className="block transition-colors hover:bg-accent-tint/60 active:bg-accent-tint"
         >
           <SettingsRow
@@ -794,7 +809,7 @@ function SettingsScreen(props: SettingsProps) {
           />
         </a>
         <a
-          href="/privacy/"
+          href="/privacy/index.html"
           className="block transition-colors hover:bg-accent-tint/60 active:bg-accent-tint"
         >
           <SettingsRow
@@ -935,6 +950,7 @@ export default function App() {
   const [toolReturnTab, setToolReturnTab] = useState<TabId>('home');
   const [files, setFiles] = useState<SavedFile[]>(() => store.list());
   const [toast, setToast] = useState<{ id: number; name: string } | null>(null);
+  const [splashPhase, setSplashPhase] = useState<'show' | 'hide' | 'gone'>('show');
   const [reduceMotion, setReduceMotion] = useState(false);
   const [online, setOnline] = useState(true);
   const [offlineReady, setOfflineReady] = useState(false);
@@ -983,6 +999,36 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
+  /* splash intro: logo + wordmark, then fade into Home */
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hold = reduced ? 200 : 1050;
+    const t1 = window.setTimeout(() => setSplashPhase('hide'), hold);
+    const t2 = window.setTimeout(() => setSplashPhase('gone'), hold + 500);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, []);
+
+  /* Native APK: the bundled copy is authoritative — drop any service
+     worker / caches so a stale web cache can never shadow APK updates. */
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((rs) => rs.forEach((r) => void r.unregister()))
+        .catch(() => undefined);
+    }
+    if ('caches' in window) {
+      caches
+        .keys()
+        .then((ks) => ks.forEach((k) => void caches.delete(k)))
+        .catch(() => undefined);
+    }
+  }, []);
+
   /* reduce-motion preference (stored + OS media query) */
   useEffect(() => {
     try {
@@ -1029,8 +1075,12 @@ export default function App() {
     return () => navigator.serviceWorker?.removeEventListener?.('controllerchange', check);
   }, []);
 
-  /* install prompt */
+  /* install prompt (web/PWA only — inside the APK we are already installed) */
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      setInstalled(true);
+      return;
+    }
     const standalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -1083,7 +1133,28 @@ export default function App() {
     setTab(toolReturnTab);
   };
 
-  const downloadSaved = (file: SavedFile) => {
+  const downloadSaved = async (file: SavedFile) => {
+    if (Capacitor.isNativePlatform()) {
+      // Blob-anchor downloads are unreliable inside Android WebViews.
+      // Save into app Documents instead, then offer the share sheet.
+      try {
+        const data = await blobToBase64(file.blob);
+        const saved = await Filesystem.writeFile({
+          path: `FileBound/${file.name}`,
+          data,
+          directory: Directory.Documents,
+          recursive: true,
+        });
+        try {
+          await Share.share({ title: file.name, url: saved.uri });
+        } catch {
+          /* share dismissed */
+        }
+        return;
+      } catch {
+        /* fall through to the browser download below */
+      }
+    }
     const url = URL.createObjectURL(file.blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1103,6 +1174,41 @@ export default function App() {
         reduceMotion ? 'fb-reduced' : ''
       }`}
     >
+      {splashPhase !== 'gone' && (
+        <div
+          aria-hidden="true"
+          className={`absolute inset-0 z-30 grid place-items-center bg-paper transition-opacity duration-500 ${
+            splashPhase === 'hide' ? 'pointer-events-none opacity-0' : 'opacity-100'
+          }`}
+        >
+          <div className="flex flex-col items-center px-6 text-center">
+            <img
+              src="/icon.svg"
+              alt=""
+              className="fb-splash-logo h-20 w-20 rounded-[22px] shadow-lg"
+            />
+            <p
+              className="fb-rise mt-5 font-display text-3xl font-semibold tracking-tight text-ink"
+              style={{ animationDelay: '120ms' }}
+            >
+              FileBound
+            </p>
+            <p className="fb-rise mt-1.5 text-sm text-ink/55" style={{ animationDelay: '220ms' }}>
+              Your desk, in your pocket.
+            </p>
+            <span className="mt-6 flex gap-1.5" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  className="fb-dot h-2 w-2 rounded-full bg-accent"
+                  style={{ animationDelay: `${i * 160}ms` }}
+                />
+              ))}
+            </span>
+          </div>
+        </div>
+      )}
+
       <div ref={scrollRef} className="fb-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div key={screenKey} className="fb-screen-in px-5 pt-6 pb-10">
           {activeTool ? (
