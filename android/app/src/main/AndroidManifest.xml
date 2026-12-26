@@ -38,4 +38,16 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Legacy external storage, scoped to where it still exists:
+         saving into the public Documents directory needs WRITE on
+         Android 6-10 (API 23-29; at targetSdk>=29 on Android 10 the
+         system treats it as granted and scoped storage applies), and
+         the Filesystem plugin's API 30-32 alias uses READ. Above
+         those versions the permissions are not present at runtime. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
 </manifest>

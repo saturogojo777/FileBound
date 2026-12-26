@@ -19,6 +19,8 @@ export interface PdfEntry {
   password?: string;
   /** Intake error (not a PDF, damaged, …) — entry is unusable. */
   error?: string;
+  /** Non-blocking damage warning (truncated/incomplete structure). */
+  warning?: string;
 }
 
 let counter = 0;
@@ -46,6 +48,7 @@ export async function makePdfEntry(file: File): Promise<PdfEntry> {
       pageCount: info.pageCount,
       isEncrypted: info.isEncrypted,
       needsPassword: info.needsPassword,
+      warning: info.warning,
     };
   } catch (err) {
     return { ...base, error: toFriendlyError(err).message };

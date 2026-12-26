@@ -1,6 +1,6 @@
 {
   "name": "filebound",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Free, open-source, 100% client-side PDF toolkit. Your files never leave your device.",
   "license": "AGPL-3.0-only",
@@ -29,6 +29,7 @@
     "@astrojs/sitemap": "^3.7.8",
     "@cantoo/pdf-lib": "^2.11.1",
     "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.6.11",
     "@capacitor/filesystem": "^7.1.9",
     "@capacitor/share": "^7.0.4",

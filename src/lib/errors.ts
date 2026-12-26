@@ -7,7 +7,8 @@ export type FileBoundErrorCode =
   | 'EMPTY_SELECTION'
   | 'WATERMARK_TEXT_UNSUPPORTED'
   | 'NOT_ENCRYPTED'
-  | 'COMPRESSION_FAILED';
+  | 'COMPRESSION_FAILED'
+  | 'CANCELLED';
 
 /** Error with a stable machine-readable code; `message` is already user-safe. */
 export class FileBoundError extends Error {

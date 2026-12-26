@@ -272,6 +272,11 @@ export function EntryRow({
         )}
       </div>
       {entry.error && <p className="mt-1.5 text-xs font-medium text-brick">{entry.error}</p>}
+      {entry.warning && (
+        <p className="mt-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+          {entry.warning}
+        </p>
+      )}
       {entry.needsPassword && onUnlock && <PasswordInline entry={entry} onUnlock={onUnlock} />}
       {extra}
     </div>

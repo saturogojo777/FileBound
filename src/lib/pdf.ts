@@ -1,4 +1,15 @@
-import { PDFDocument, degrees } from '@cantoo/pdf-lib';
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+  PDFRef,
+  PDFStream,
+  decodePDFRawStream,
+  degrees,
+} from '@cantoo/pdf-lib';
+import type { PDFObject } from '@cantoo/pdf-lib';
 import { FileBoundError, isPasswordErrorMessage, toFriendlyError } from './errors';
 
 export interface PdfInfo {
@@ -8,6 +19,12 @@ export interface PdfInfo {
   /** True when a password is required just to open it. */
   needsPassword: boolean;
   size: number;
+  /**
+   * Human-readable damage warning when raw-structure checks fail
+   * (missing %%EOF, implausible startxref, missing header). Absent when
+   * the file is structurally sound. Advisory only — never blocks.
+   */
+  warning?: string;
 }
 
 export interface LoadOptions {
@@ -67,9 +84,300 @@ export async function loadPdf(bytes: Uint8Array, options: LoadOptions = {}): Pro
   }
 }
 
+function decodeLatin1(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('iso-8859-1').decode(bytes);
+  } catch {
+    let out = '';
+    for (const b of bytes) out += String.fromCharCode(b);
+    return out;
+  }
+}
+
+/**
+ * Cheap structural sanity checks over raw bytes: a "%PDF-" header near
+ * the start, a trailing %%EOF marker and a plausible startxref target.
+ * pdf-lib's parser is deliberately tolerant — it happily "recovers"
+ * truncated files into shorter documents — so these signals let the UI
+ * warn instead of silently dropping pages. Heuristics only; they never
+ * block a file (valid writers differ in trailing junk and xref styles).
+ */
+export function assessPdfStructure(bytes: Uint8Array): string[] {
+  const issues: string[] = [];
+  if (bytes.byteLength < 8) return ['file is too small to be a PDF'];
+  const head = decodeLatin1(bytes.subarray(0, Math.min(bytes.byteLength, 1024)));
+  if (!head.includes('%PDF-')) issues.push('missing "%PDF-" header');
+  const tailStart = Math.max(0, bytes.byteLength - 1024 * 1024);
+  const tail = decodeLatin1(bytes.subarray(tailStart));
+  if (!tail.includes('%%EOF')) {
+    issues.push('missing "%%EOF" end marker — the file is probably truncated');
+  }
+  const sxIndex = tail.lastIndexOf('startxref');
+  if (sxIndex === -1) {
+    issues.push('missing startxref cross-reference pointer');
+  } else {
+    const match = tail.slice(sxIndex).match(/^startxref\s*(\d+)/);
+    const offset = match ? parseInt(match[1], 10) : Number.NaN;
+    if (!Number.isFinite(offset) || offset < 0 || offset >= bytes.byteLength) {
+      issues.push('startxref points outside the file');
+    } else {
+      const at = decodeLatin1(bytes.subarray(offset, Math.min(bytes.byteLength, offset + 64)));
+      if (!/^\d+\s+\d+\s+obj\b/.test(at) && !at.startsWith('xref')) {
+        issues.push('startxref does not point to a cross-reference table');
+      }
+    }
+  }
+  return issues;
+}
+
+/** One-sentence damage warning for the UI, or undefined when sound. */
+export function structureWarning(bytes: Uint8Array): string | undefined {
+  const issues = assessPdfStructure(bytes);
+  if (issues.length === 0) return undefined;
+  return `This file looks damaged or incomplete (${issues.join('; ')}). It may be missing pages or content — tools will process whatever can be read.`;
+}
+
+/**
+ * Remove indirect objects not reachable from the catalog/trailer.
+ * copyPages can drag a donor's whole object graph into the new document
+ * (measured: split parts as large as the entire source), so every
+ * copy-built document is pruned before saving. Reachability walks the
+ * catalog plus trailer Info/Encrypt roots through dicts, arrays and
+ * stream dicts; content streams reference resources by name via page
+ * dicts, so everything a page needs stays reachable.
+ */
+export function pruneUnreachableObjects(doc: PDFDocument): void {
+  const ctx = doc.context;
+  const reachable = new Set<string>();
+  const seen = new Set<object>();
+  const stack: unknown[] = [
+    doc.catalog,
+    ctx.trailerInfo.Root,
+    ctx.trailerInfo.Info,
+    ctx.trailerInfo.Encrypt,
+  ].filter((v) => v !== undefined && v !== null);
+  while (stack.length > 0) {
+    const obj = stack.pop();
+    if (obj instanceof PDFRef) {
+      const key = obj.toString();
+      if (reachable.has(key)) continue;
+      reachable.add(key);
+      const target = ctx.lookup(obj);
+      if (target !== undefined) stack.push(target);
+      continue;
+    }
+    if (obj === null || typeof obj !== 'object' || seen.has(obj)) continue;
+    seen.add(obj);
+    if (obj instanceof PDFDict) {
+      for (const value of obj.values()) stack.push(value);
+    } else if (obj instanceof PDFArray) {
+      for (const value of obj.asArray()) stack.push(value);
+    } else if (obj instanceof PDFStream) {
+      stack.push(obj.dict);
+    }
+  }
+  for (const [ref] of ctx.enumerateIndirectObjects()) {
+    if (!reachable.has(ref.toString())) ctx.delete(ref);
+  }
+}
+
+/** Resource-dict categories pruned by used-name filtering. */
+const RESOURCE_CATEGORIES = ['XObject', 'Font', 'ExtGState', 'Pattern', 'Shading', 'Properties'];
+
+/** PDF name → comparison key (leading slash dropped, #xx escapes decoded). */
+function normalizeResourceName(raw: string): string {
+  const name = raw.startsWith('/') ? raw.slice(1) : raw;
+  return name.replace(/#([0-9a-fA-F]{2})/g, (_m, hex: string) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
+}
+
+/**
+ * Drop resource entries no content stream actually references.
+ *
+ * Many producers (and copyPages itself) hand every page a *shared*
+ * /Resources dictionary listing every image/font in the document, so
+ * plain reachability keeps other pages' assets alive in every output.
+ * For each page we collect every `/Name` token in its decoded content
+ * (plus, over-approximated, its form XObjects' contents), union those
+ * names per distinct Resources dictionary object — a dictionary shared
+ * by several pages keeps the union of their needs — then delete unused
+ * category entries. Pages with annotations, or with content we cannot
+ * decode, poison their dictionaries (never pruned). Follow with
+ * pruneUnreachableObjects() to reclaim the orphaned objects.
+ */
+export function pruneUnusedPageResources(doc: PDFDocument): void {
+  const ctx = doc.context;
+  const unionByDict = new Map<PDFDict, Set<string>>();
+  const poisoned = new Set<PDFDict>();
+  const textCache = new Map<object, string | null>();
+
+  const resolve = (value: PDFObject | undefined): PDFObject | undefined =>
+    value instanceof PDFRef ? ctx.lookup(value) : value;
+
+  const streamText = (stream: PDFStream): string | null => {
+    const cached = textCache.get(stream);
+    if (cached !== undefined) return cached;
+    let text: string | null = null;
+    try {
+      // Only raw (parsed) streams can be decoded back to content bytes;
+      // anything else (e.g. programmatically built content streams) is
+      // treated as undecidable, which poisons the page's dictionaries.
+      if (stream instanceof PDFRawStream) {
+        // decodePDFRawStream inflates into a DecodeStream (FlateStream
+        // etc.) in this fork — .decode() drains it to the content bytes.
+        text = decodeLatin1(decodePDFRawStream(stream).decode());
+      }
+    } catch {
+      text = null;
+    }
+    textCache.set(stream, text);
+    return text;
+  };
+
+  const collectNames = (text: string, into: Set<string>): void => {
+    for (const match of text.matchAll(/\/([^\s\[\]()<>{}/%]+)/g)) {
+      into.add(normalizeResourceName(match[1]));
+    }
+  };
+
+  /** Effective /Resources for a page leaf (walks the /Parent chain). */
+  const findResources = (leaf: PDFDict): PDFDict | undefined => {
+    let node: PDFObject | undefined = leaf;
+    for (let hops = 0; hops < 20; hops += 1) {
+      if (!(node instanceof PDFDict)) return undefined;
+      const res = node.get(PDFName.of('Resources'));
+      if (res !== undefined) {
+        const resolved = resolve(res);
+        return resolved instanceof PDFDict ? resolved : undefined;
+      }
+      node = resolve(node.get(PDFName.of('Parent')));
+    }
+    return undefined;
+  };
+
+  /** Decoded content-stream texts for a page; null = undecidable. */
+  const contentTexts = (leaf: PDFDict): string[] | null => {
+    const contents = resolve(leaf.get(PDFName.of('Contents')));
+    if (contents === undefined) return [];
+    const streams: PDFStream[] = [];
+    if (contents instanceof PDFStream) {
+      streams.push(contents);
+    } else if (contents instanceof PDFArray) {
+      for (const item of contents.asArray()) {
+        const resolved = resolve(item);
+        if (!(resolved instanceof PDFStream)) return null;
+        streams.push(resolved);
+      }
+    } else {
+      return null;
+    }
+    const texts: string[] = [];
+    for (const stream of streams) {
+      const text = streamText(stream);
+      if (text === null) return null;
+      texts.push(text);
+    }
+    return texts;
+  };
+
+  /** Walk Form XObjects under a Resources dict: collect names + dicts. */
+  const walkForms = (
+    resources: PDFDict | undefined,
+    dicts: PDFDict[],
+    into: Set<string> | null,
+    seenStreams: Set<object>,
+  ): boolean => {
+    if (!resources) return true;
+    const xobjects = resources.lookupMaybe(PDFName.of('XObject'), PDFDict);
+    if (!xobjects) return true;
+    for (const key of xobjects.keys()) {
+      const value = xobjects.get(key);
+      const stream =
+        value instanceof PDFRef
+          ? ctx.lookupMaybe(value, PDFStream)
+          : value instanceof PDFStream
+            ? value
+            : undefined;
+      if (!stream || seenStreams.has(stream)) continue;
+      seenStreams.add(stream);
+      const subtype = stream.dict.get(PDFName.of('Subtype'));
+      if (!(subtype instanceof PDFName) || subtype.toString() !== '/Form') continue;
+      if (into) {
+        const text = streamText(stream);
+        if (text === null) return false;
+        collectNames(text, into);
+      }
+      const formResources = stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict);
+      if (formResources) {
+        dicts.push(formResources);
+        if (!walkForms(formResources, dicts, into, seenStreams)) return false;
+      }
+    }
+    return true;
+  };
+
+  for (const page of doc.getPages()) {
+    const leaf: PDFDict = page.node;
+    const dicts: PDFDict[] = [];
+    const pageResources = findResources(leaf);
+    if (pageResources) dicts.push(pageResources);
+    const poison = () => {
+      for (const dict of dicts) poisoned.add(dict);
+    };
+
+    // Annotations may reference resources from appearance streams we do
+    // not scan — leave such pages (and anything sharing their dicts)
+    // alone. (pdf-lib stamps an empty /Annots [] on pages it creates;
+    // only a non-empty array is a real poison signal.)
+    const annots = resolve(leaf.get(PDFName.of('Annots')));
+    const hasAnnotations = !(
+      annots === undefined ||
+      (annots instanceof PDFArray && annots.asArray().length === 0)
+    );
+    if (hasAnnotations) {
+      walkForms(pageResources, dicts, null, new Set());
+      poison();
+      continue;
+    }
+    const texts = contentTexts(leaf);
+    if (texts === null) {
+      walkForms(pageResources, dicts, null, new Set());
+      poison();
+      continue;
+    }
+    const used = new Set<string>();
+    for (const text of texts) collectNames(text, used);
+    if (!walkForms(pageResources, dicts, used, new Set())) {
+      poison();
+      continue;
+    }
+    for (const dict of dicts) {
+      let union = unionByDict.get(dict);
+      if (!union) {
+        union = new Set<string>();
+        unionByDict.set(dict, union);
+      }
+      for (const name of used) union.add(name);
+    }
+  }
+
+  for (const [dict, used] of unionByDict) {
+    if (poisoned.has(dict)) continue;
+    for (const category of RESOURCE_CATEGORIES) {
+      const sub = dict.lookupMaybe(PDFName.of(category), PDFDict);
+      if (!sub) continue;
+      for (const key of [...sub.keys()]) {
+        if (!used.has(normalizeResourceName(key.toString()))) sub.delete(key);
+      }
+    }
+  }
+}
+
 /** Probe a file without needing its password (page count may be unknown). */
 export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInfo> {
   const byteSize = size ?? bytes.byteLength;
+  const warning = structureWarning(bytes);
   try {
     const doc = await PDFDocument.load(bytes, { updateMetadata: false });
     if (doc.getPageCount() === 0) {
@@ -83,6 +391,7 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
       isEncrypted: doc.isEncrypted,
       needsPassword: false,
       size: byteSize,
+      warning,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -96,7 +405,7 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
     try {
       doc = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
     } catch {
-      return { pageCount: null, isEncrypted: true, needsPassword: true, size: byteSize };
+      return { pageCount: null, isEncrypted: true, needsPassword: true, size: byteSize, warning };
     }
     if (doc.getPageCount() === 0) {
       throw new FileBoundError(
@@ -109,6 +418,7 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
       isEncrypted: true,
       needsPassword: false,
       size: byteSize,
+      warning,
     };
   }
 }
@@ -123,6 +433,7 @@ export async function getPdfInfo(
     isEncrypted: doc.isEncrypted,
     needsPassword: false,
     size: options.size ?? bytes.byteLength,
+    warning: structureWarning(bytes),
   };
 }
 
@@ -140,6 +451,8 @@ export async function mergePdfs(
     const pages = await merged.copyPages(donor, donor.getPageIndices());
     for (const page of pages) merged.addPage(page);
   }
+  pruneUnusedPageResources(merged);
+  pruneUnreachableObjects(merged);
   return merged.save();
 }
 
@@ -156,6 +469,8 @@ export async function splitPdf(
     const doc = await PDFDocument.create();
     const pages = await doc.copyPages(source, group);
     for (const page of pages) doc.addPage(page);
+    pruneUnusedPageResources(doc);
+    pruneUnreachableObjects(doc);
     results.push(await doc.save());
   }
   if (results.length === 0) {
@@ -177,6 +492,8 @@ export async function extractPages(
   const doc = await PDFDocument.create();
   const pages = await doc.copyPages(source, indices);
   for (const page of pages) doc.addPage(page);
+  pruneUnusedPageResources(doc);
+  pruneUnreachableObjects(doc);
   return doc.save();
 }
 
@@ -196,6 +513,8 @@ export async function deletePdfPages(
   const doc = await PDFDocument.create();
   const pages = await doc.copyPages(source, keep);
   for (const page of pages) doc.addPage(page);
+  pruneUnusedPageResources(doc);
+  pruneUnreachableObjects(doc);
   return doc.save();
 }
 
@@ -249,6 +568,8 @@ export async function organizePdf(bytes: Uint8Array, opts: OrganizeOptions): Pro
     }
     doc.addPage(page);
   });
+  pruneUnusedPageResources(doc);
+  pruneUnreachableObjects(doc);
   return doc.save();
 }
 

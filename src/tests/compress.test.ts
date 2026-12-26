@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import {
   buildGhostscriptArgs,
+  compressToTarget,
   compressWithGhostscript,
   pickSmaller,
   GS_QUALITY_INFO,
@@ -89,4 +90,58 @@ describe('pickSmaller (pure)', () => {
     const none = pickSmaller(original, []);
     expect(none.bytes).toBe(original);
   });
+});
+
+describe('buildGhostscriptArgs (custom target rungs)', () => {
+  it('builds explicit downsample + JPEG-quality argv for custom variants', () => {
+    const args = buildGhostscriptArgs({ kind: 'custom', dpi: 45, jpegQuality: 28 });
+    expect(args).toContain('-dPDFSETTINGS=/screen');
+    expect(args).toContain('-dDownsampleColorImages=true');
+    expect(args).toContain('-dColorImageResolution=45');
+    expect(args).toContain('-dGrayImageResolution=45');
+    expect(args).toContain('-dMonoImageResolution=180');
+    expect(args).toContain('-dJPEGQ=28');
+    expect(args).toContain('-sOutputFile=/output.pdf');
+    expect(args[args.length - 1]).toBe('/input.pdf');
+  });
+});
+
+describe('compressToTarget (real Ghostscript-WASM)', () => {
+  it('reaches a generous target and stops at the first fitting rung', async () => {
+    const input = await makeNoiseImagePdf(2, 1700, 2200);
+    const target = Math.floor(input.length * 0.45);
+    const res = await compressToTarget(input, target, initGhostscriptNode);
+    expect(res.reached).toBe(true);
+    expect(res.bytes.byteLength).toBeLessThanOrEqual(target);
+    expect(res.engine).toBe('ghostscript');
+    expect(res.attempts.length).toBeGreaterThanOrEqual(1);
+    expect(await pageCount(res.bytes)).toBe(2);
+  }, 180_000);
+
+  it('reports reached=false with the smallest result when the target is impossible', async () => {
+    const input = await makeNoiseImagePdf(2, 1700, 2200);
+    const res = await compressToTarget(input, 5 * 1024, initGhostscriptNode);
+    expect(res.reached).toBe(false);
+    expect(res.bytes.byteLength).toBeGreaterThan(5 * 1024);
+    expect(res.attempts.length).toBeGreaterThan(1);
+    const smallestAttempt = Math.min(...res.attempts.map((a) => a.size));
+    expect(res.bytes.byteLength).toBeLessThanOrEqual(smallestAttempt);
+    expect(await pageCount(res.bytes)).toBe(2);
+  }, 300_000);
+
+  it('returns the original untouched when it already fits the target', async () => {
+    const tiny = await makeTextPdf([{ text: 'small', width: 612, height: 792 }]);
+    const res = await compressToTarget(tiny, 1024 * 1024, initGhostscriptNode);
+    expect(res.reached).toBe(true);
+    expect(res.engine).toBe('original');
+    expect(res.bytes).toBe(tiny);
+    expect(res.attempts).toEqual([]);
+  }, 60_000);
+
+  it('honours cancellation between rungs', async () => {
+    const input = await makeNoiseImagePdf(1, 850, 1100);
+    await expect(
+      compressToTarget(input, 1024, initGhostscriptNode, { isCancelled: () => true }),
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+  }, 120_000);
 });

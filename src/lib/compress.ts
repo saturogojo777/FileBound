@@ -23,6 +23,36 @@ export const GS_QUALITY_INFO: Record<
   },
 };
 
+/**
+ * A compression rung: either a named Ghostscript preset, or an explicit
+ * downsample resolution + JPEG quality (used by target-size mode to go
+ * below what the presets offer).
+ */
+export type GsVariant =
+  { kind: 'preset'; quality: GsQuality } | { kind: 'custom'; dpi: number; jpegQuality: number };
+
+export function variantLabel(variant: GsVariant): string {
+  if (variant.kind === 'preset') {
+    const info = GS_QUALITY_INFO[variant.quality];
+    return `${info.label} · ${info.dpi} dpi`;
+  }
+  return `${variant.dpi} dpi · JPEG ${variant.jpegQuality}`;
+}
+
+/**
+ * Target-size ladder, best quality first: the first rung whose output is
+ * at/under the target wins, so quality is as high as the target allows.
+ * Rungs below /screen are explicit downsample + JPEG-quality settings.
+ */
+export const TARGET_LADDER: GsVariant[] = [
+  { kind: 'preset', quality: 'ebook' },
+  { kind: 'preset', quality: 'screen' },
+  { kind: 'custom', dpi: 60, jpegQuality: 40 },
+  { kind: 'custom', dpi: 45, jpegQuality: 28 },
+  { kind: 'custom', dpi: 32, jpegQuality: 18 },
+  { kind: 'custom', dpi: 24, jpegQuality: 12 },
+];
+
 /** Minimal Emscripten Ghostscript module surface we depend on. */
 export interface GsModuleLike {
   FS: {
@@ -37,20 +67,68 @@ export type GsInitFactory = () => Promise<GsModuleLike>;
 
 /** Pure argument builder (unit-tested without loading the 16 MB engine). */
 export function buildGhostscriptArgs(
-  quality: GsQuality,
+  quality: GsQuality | GsVariant,
   inputPath = '/input.pdf',
   outputPath = '/output.pdf',
 ): string[] {
+  const variant: GsVariant = typeof quality === 'string' ? { kind: 'preset', quality } : quality;
+  if (variant.kind === 'preset') {
+    return [
+      '-sDEVICE=pdfwrite',
+      '-dCompatibilityLevel=1.5',
+      '-dNOPAUSE',
+      '-dBATCH',
+      '-dQUIET',
+      `-dPDFSETTINGS=/${variant.quality}`,
+      `-sOutputFile=${outputPath}`,
+      inputPath,
+    ];
+  }
+  // Explicit rung: start from the /screen profile, then force lower
+  // downsample resolutions and JPEG quality. Later -d options override
+  // the preset's resolution settings in Ghostscript.
+  const { dpi, jpegQuality } = variant;
   return [
     '-sDEVICE=pdfwrite',
     '-dCompatibilityLevel=1.5',
     '-dNOPAUSE',
     '-dBATCH',
     '-dQUIET',
-    `-dPDFSETTINGS=/${quality}`,
+    '-dPDFSETTINGS=/screen',
+    '-dDownsampleColorImages=true',
+    '-dDownsampleGrayImages=true',
+    '-dDownsampleMonoImages=true',
+    `-dColorImageResolution=${dpi}`,
+    `-dGrayImageResolution=${dpi}`,
+    `-dMonoImageResolution=${dpi * 4}`,
+    `-dJPEGQ=${jpegQuality}`,
     `-sOutputFile=${outputPath}`,
     inputPath,
   ];
+}
+
+const PASSWORD_FIRST_MESSAGE =
+  'This PDF is password-protected. Unlock it with its password first, then compress the unlocked copy.';
+
+/** Run one Ghostscript pass with an already-initialised engine module. */
+async function runGhostscriptWithModule(
+  gs: GsModuleLike,
+  bytes: Uint8Array,
+  variant: GsVariant,
+  expectedPages: number | null,
+): Promise<Uint8Array> {
+  gs.FS.writeFile('/input.pdf', new Uint8Array(bytes));
+  gs.callMain(buildGhostscriptArgs(variant));
+  const out = gs.FS.readFile('/output.pdf');
+  if (!out || out.byteLength === 0) {
+    throw new Error('Ghostscript produced no output.');
+  }
+  // Validate before handing back: never return corrupt bytes as a result.
+  const check = await PDFDocument.load(out.slice(0), { updateMetadata: false });
+  if (expectedPages !== null && check.getPageCount() !== expectedPages) {
+    throw new Error('Ghostscript changed the page count.');
+  }
+  return new Uint8Array(out);
 }
 
 /**
@@ -67,16 +145,14 @@ export function buildGhostscriptArgs(
  */
 export async function compressWithGhostscript(
   bytes: Uint8Array,
-  quality: GsQuality,
+  quality: GsQuality | GsVariant,
   initGs: GsInitFactory,
 ): Promise<Uint8Array> {
   const probe = await probePdf(bytes);
   if (probe.needsPassword) {
-    throw new FileBoundError(
-      'PASSWORD_REQUIRED',
-      'This PDF is password-protected. Unlock it with its password first, then compress the unlocked copy.',
-    );
+    throw new FileBoundError('PASSWORD_REQUIRED', PASSWORD_FIRST_MESSAGE);
   }
+  const variant: GsVariant = typeof quality === 'string' ? { kind: 'preset', quality } : quality;
   let gs: GsModuleLike;
   try {
     gs = await initGs();
@@ -87,18 +163,7 @@ export async function compressWithGhostscript(
     );
   }
   try {
-    gs.FS.writeFile('/input.pdf', new Uint8Array(bytes));
-    gs.callMain(buildGhostscriptArgs(quality));
-    const out = gs.FS.readFile('/output.pdf');
-    if (!out || out.byteLength === 0) {
-      throw new Error('Ghostscript produced no output.');
-    }
-    // Validate before handing back: never return corrupt bytes as a result.
-    const check = await PDFDocument.load(out.slice(0), { updateMetadata: false });
-    if (probe.pageCount !== null && check.getPageCount() !== probe.pageCount) {
-      throw new Error('Ghostscript changed the page count.');
-    }
-    return new Uint8Array(out);
+    return await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount);
   } catch (err) {
     if (err instanceof FileBoundError) throw err;
     throw new FileBoundError(
@@ -146,4 +211,84 @@ export function pickSmaller(
     }
   }
   return best;
+}
+
+export interface TargetAttempt {
+  label: string;
+  size: number;
+}
+
+export interface TargetResult {
+  bytes: Uint8Array;
+  /** True when `bytes` is at/under the requested target. */
+  reached: boolean;
+  engine: SmallerResult['engine'];
+  /** Every rung actually tried, in order (for progress UI). */
+  attempts: TargetAttempt[];
+}
+
+/**
+ * Compress toward a target byte size: walk TARGET_LADDER from best
+ * quality down and stop at the first rung that fits. If no rung fits,
+ * the smallest result (vs the lossless repack and the original, via
+ * pickSmaller) is returned with `reached: false` so the UI can say so
+ * plainly. The engine is initialised once and reused across rungs.
+ * `isCancelled` is polled between rungs; cancellation throws
+ * FileBoundError('CANCELLED').
+ */
+export async function compressToTarget(
+  bytes: Uint8Array,
+  targetBytes: number,
+  initGs: GsInitFactory,
+  opts: { onAttempt?: (attempt: TargetAttempt) => void; isCancelled?: () => boolean } = {},
+): Promise<TargetResult> {
+  const probe = await probePdf(bytes);
+  if (probe.needsPassword) {
+    throw new FileBoundError('PASSWORD_REQUIRED', PASSWORD_FIRST_MESSAGE);
+  }
+  if (bytes.byteLength <= targetBytes) {
+    return { bytes, reached: true, engine: 'original', attempts: [] };
+  }
+  let gs: GsModuleLike;
+  try {
+    gs = await initGs();
+  } catch (err) {
+    throw new FileBoundError(
+      'COMPRESSION_FAILED',
+      `The compression engine couldn’t start. (${err instanceof Error ? err.message : String(err)})`,
+    );
+  }
+  const attempts: TargetAttempt[] = [];
+  const candidates: { bytes: Uint8Array; engine: SmallerResult['engine'] }[] = [];
+  for (const variant of TARGET_LADDER) {
+    if (opts.isCancelled?.()) {
+      throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+    }
+    let out: Uint8Array;
+    try {
+      out = await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount);
+    } catch {
+      // A failed rung (exotic input) must not abort the whole ladder.
+      continue;
+    }
+    const attempt: TargetAttempt = { label: variantLabel(variant), size: out.byteLength };
+    attempts.push(attempt);
+    candidates.push({ bytes: out, engine: 'ghostscript' });
+    opts.onAttempt?.(attempt);
+    if (out.byteLength <= targetBytes) {
+      return { bytes: out, reached: true, engine: 'ghostscript', attempts };
+    }
+  }
+  try {
+    candidates.push({ bytes: await repackLossless(bytes), engine: 'repack' });
+  } catch {
+    // Repack is best-effort here; the ladder candidates still stand.
+  }
+  const picked = pickSmaller(bytes, candidates);
+  return {
+    bytes: picked.bytes,
+    reached: picked.bytes.byteLength <= targetBytes,
+    engine: picked.engine,
+    attempts,
+  };
 }

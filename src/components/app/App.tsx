@@ -6,9 +6,9 @@ import { formatFileSize } from '../../lib/download';
 import { SavedFilesStore } from '../../lib/files-store';
 import type { SavedFile } from '../../lib/files-store';
 import { Capacitor } from '@capacitor/core';
-import { Directory, Filesystem } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
+import { App as NativeApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { saveBytesNative } from '../../ui/save';
 
 /**
  * FileBound app shell (/app) — the installable, mobile-first face of the
@@ -335,7 +335,7 @@ const STR = {
     aboutSub: 'Free & open source (AGPL-3.0)',
     privacy: 'Privacy',
     privacySub: 'Nothing ever uploads — read how',
-    versionLine: 'FileBound 1.1.1 · Made to never upload',
+    versionLine: 'FileBound 1.2.0 · Made to never upload',
     backAria: 'Back to all tools',
     loadingTool: 'Loading tool…',
     splashTagline: 'Your desk, in your pocket.',
@@ -403,7 +403,7 @@ const STR = {
     aboutSub: 'مفت اور اوپن سورس (AGPL-3.0)',
     privacy: 'رازداری',
     privacySub: 'کچھ بھی اپلوڈ نہیں ہوتا — طریقہ پڑھیں',
-    versionLine: 'FileBound 1.1.1 · کبھی اپلوڈ نہ کرنے کے لیے بنایا گیا',
+    versionLine: 'FileBound 1.2.0 · کبھی اپلوڈ نہ کرنے کے لیے بنایا گیا',
     backAria: 'تمام ٹولز پر واپس',
     loadingTool: 'ٹول لوڈ ہو رہا ہے…',
     splashTagline: 'آپ کی میز، آپ کی جیب میں۔',
@@ -1176,7 +1176,7 @@ export default function App() {
   const [activeToolSlug, setActiveToolSlug] = useState<string | null>(null);
   const [toolReturnTab, setToolReturnTab] = useState<TabId>('home');
   const [files, setFiles] = useState<SavedFile[]>(() => store.list());
-  const [toast, setToast] = useState<{ id: number; name: string } | null>(null);
+  const [toast, setToast] = useState<{ id: number; name: string; error?: string } | null>(null);
   const [splashPhase, setSplashPhase] = useState<'show' | 'hide' | 'gone'>('show');
   const [reduceMotion, setReduceMotion] = useState(false);
   const [lang, setLang] = useState<Lang>('en');
@@ -1277,6 +1277,35 @@ export default function App() {
       () => undefined,
     );
   }, [themeDark]);
+
+  /* Android back button: skip splash → leave tool → home tab → exit.
+     Without this listener the system back key quits the app from
+     inside any tool, losing the user's place. */
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let handle: { remove: () => void } | undefined;
+    void NativeApp.addListener('backButton', () => {
+      if (splashPhase !== 'gone') {
+        setSplashPhase('gone');
+        return;
+      }
+      if (activeToolSlug) {
+        setActiveToolSlug(null);
+        setTab(toolReturnTab);
+        return;
+      }
+      if (tab !== 'home') {
+        setTab('home');
+        return;
+      }
+      void NativeApp.exitApp();
+    }).then((h) => {
+      handle = h;
+    });
+    return () => {
+      handle?.remove();
+    };
+  }, [activeToolSlug, tab, toolReturnTab, splashPhase]);
 
   /* reduce-motion preference (stored + OS media query) */
   useEffect(() => {
@@ -1410,23 +1439,20 @@ export default function App() {
   const downloadSaved = async (file: SavedFile) => {
     if (Capacitor.isNativePlatform()) {
       // Blob-anchor downloads are unreliable inside Android WebViews.
-      // Save into app Documents instead, then offer the share sheet.
+      // Save on-device instead — never overwriting an existing file —
+      // then offer the share sheet. A failure is shown, not hidden.
       try {
         const data = await blobToBase64(file.blob);
-        const saved = await Filesystem.writeFile({
-          path: `FileBound/${file.name}`,
-          data,
-          directory: Directory.Documents,
-          recursive: true,
-        });
-        try {
-          await Share.share({ title: file.name, url: saved.uri });
-        } catch {
-          /* share dismissed */
-        }
+        const saved = await saveBytesNative(data, file.name);
+        setToast({ id: Date.now(), name: saved.name });
         return;
-      } catch {
-        /* fall through to the browser download below */
+      } catch (err) {
+        setToast({
+          id: Date.now(),
+          name: file.name,
+          error: err instanceof Error ? err.message : 'Could not save the file on this device.',
+        });
+        return;
       }
     }
     const url = URL.createObjectURL(file.blob);
@@ -1488,7 +1514,12 @@ export default function App() {
         <div
           key={screenKey}
           className="fb-screen-in px-5 pb-10"
-          style={{ paddingTop: 'max(1.5rem, env(safe-area-inset-top))' }}
+          style={{
+            paddingTop: 'max(1.5rem, env(safe-area-inset-top))',
+            paddingLeft: 'max(1.25rem, env(safe-area-inset-left))',
+            paddingRight: 'max(1.25rem, env(safe-area-inset-right))',
+            paddingBottom: 'max(2.5rem, env(safe-area-inset-bottom))',
+          }}
         >
           {activeTool ? (
             <ToolScreen tool={activeTool} lang={lang} onBack={backFromTool} />
@@ -1544,11 +1575,25 @@ export default function App() {
             onClick={() => setToast(null)}
             className="fb-toast pointer-events-auto flex max-w-full items-center gap-2.5 rounded-full bg-ink px-4 py-2.5 text-paper shadow-xl"
           >
-            <span className="fb-pop grid h-5 w-5 shrink-0 place-items-center rounded-full bg-success text-white">
-              <CheckIcon className="h-3 w-3" />
+            <span
+              className={`fb-pop grid h-5 w-5 shrink-0 place-items-center rounded-full text-white ${
+                toast.error ? 'bg-brick' : 'bg-success'
+              }`}
+            >
+              {toast.error ? (
+                <span className="text-[11px] leading-none font-bold">!</span>
+              ) : (
+                <CheckIcon className="h-3 w-3" />
+              )}
             </span>
             <span className="truncate text-[13px] font-medium">
-              Saved on this device · <span className="text-paper/70">{toast.name}</span>
+              {toast.error ? (
+                toast.error
+              ) : (
+                <>
+                  Saved on this device · <span className="text-paper/70">{toast.name}</span>
+                </>
+              )}
             </span>
           </button>
         </div>

@@ -20,6 +20,22 @@ export function slugifyBaseName(name: string): string {
   return slug || 'document';
 }
 
+/**
+ * Next non-colliding saved-file name using Windows-style "(1)", "(2)", …
+ * suffixes before the extension. `taken` is the set of names already
+ * present in the destination (checked on-device by the native saver).
+ */
+export function nextSavedName(name: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(name)) return name;
+  const match = name.match(/^(.*?)(\.[^.]*)$/);
+  const base = match ? match[1] : name;
+  const ext = match ? match[2] : '';
+  for (let i = 1; ; i += 1) {
+    const candidate = `${base} (${i})${ext}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
 /** Display name for an output file: `<slug><suffix>.pdf`. */
 export function outputPdfName(sourceName: string, suffix: string): string {
   const clean = suffix.startsWith('-') || suffix.startsWith('_') ? suffix : `-${suffix}`;

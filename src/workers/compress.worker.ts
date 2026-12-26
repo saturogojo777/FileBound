@@ -3,49 +3,93 @@
  *
  * Runs the 16 MB engine off the main thread so the UI stays responsive.
  * The wasm binary is imported with Vite's ?url and streamed via
- * locateFile — the pattern proven by jere-mie's pdftools. This file is
- * only loaded (lazily) from the Compress tool in Phase 3; it is never
- * part of the initial bundle.
+ * locateFile — the pattern proven by jere-mie's pdftools. The engine
+ * module is initialised once and cached: target-size mode reuses it
+ * across ladder rungs instead of paying startup per attempt.
+ *
+ * Protocol:
+ *   request  { id, kind: 'preset', pdfData, quality }
+ *   request  { id, kind: 'target', pdfData, targetBytes }
+ *   response { id, type: 'attempt', label, size }            (target progress)
+ *   response { id, type: 'result', result, reached?, engine?, attempts? }
+ *   response { id, type: 'error', error }
  */
 // @ts-expect-error -- @jspawn/ghostscript-wasm ships no types
 import initGhostscript from '@jspawn/ghostscript-wasm/gs.js';
 // (Vite ?url import: emits the gs.wasm URL for locateFile to stream.)
 import gsWasmUrl from '@jspawn/ghostscript-wasm/gs.wasm?url';
-import { compressWithGhostscript } from '../lib/compress';
-import type { GsQuality } from '../lib/compress';
+import { compressToTarget, compressWithGhostscript } from '../lib/compress';
+import type { GsModuleLike, GsQuality, TargetAttempt } from '../lib/compress';
 
 interface CompressRequest {
   id: string;
+  kind?: 'preset' | 'target';
   pdfData: ArrayBuffer;
-  quality: GsQuality;
+  quality?: GsQuality;
+  targetBytes?: number;
 }
 
 interface CompressResponse {
   id: string;
+  type?: 'attempt' | 'result' | 'error';
+  label?: string;
+  size?: number;
   result?: ArrayBuffer;
   error?: string;
+  reached?: boolean;
+  engine?: 'original' | 'ghostscript' | 'repack';
+  attempts?: TargetAttempt[];
+}
+
+let gsPromise: Promise<GsModuleLike> | null = null;
+function initGs(): Promise<GsModuleLike> {
+  gsPromise ??= initGhostscript({
+    locateFile: (file: string) => (file === 'gs.wasm' ? gsWasmUrl : file),
+    print: () => {},
+    printErr: () => {},
+  }) as Promise<GsModuleLike>;
+  return gsPromise;
+}
+
+function postTransfer(out: Uint8Array): ArrayBuffer {
+  // slice(0): never transfer the engine's backing buffer directly —
+  // `out` may be a view with a byteOffset into a larger HEAP buffer.
+  return out.slice(0).buffer as ArrayBuffer;
 }
 
 self.onmessage = async (event: MessageEvent<CompressRequest>) => {
-  const { id, pdfData, quality } = event.data;
+  const { id, kind, pdfData, quality, targetBytes } = event.data;
+  const reply = (msg: CompressResponse, transfer?: Transferable[]) =>
+    (self as unknown as Worker).postMessage(msg, transfer ?? []);
   try {
-    const out = await compressWithGhostscript(new Uint8Array(pdfData), quality, async () =>
-      initGhostscript({
-        locateFile: (file: string) => (file === 'gs.wasm' ? gsWasmUrl : file),
-        print: () => {},
-        printErr: () => {},
-      }),
-    );
-    // slice(0): never transfer the engine's backing buffer directly —
-    // `out` may be a view with a byteOffset into a larger HEAP buffer.
-    const buffer = out.slice(0).buffer as ArrayBuffer;
-    (self as unknown as Worker).postMessage({ id, result: buffer } satisfies CompressResponse, [
-      buffer,
-    ]);
+    const bytes = new Uint8Array(pdfData);
+    if (kind === 'target') {
+      const res = await compressToTarget(bytes, targetBytes ?? 0, initGs, {
+        onAttempt: (attempt) =>
+          reply({ id, type: 'attempt', label: attempt.label, size: attempt.size }),
+      });
+      const buffer = postTransfer(res.bytes);
+      reply(
+        {
+          id,
+          type: 'result',
+          result: buffer,
+          reached: res.reached,
+          engine: res.engine,
+          attempts: res.attempts,
+        },
+        [buffer],
+      );
+      return;
+    }
+    const out = await compressWithGhostscript(bytes, quality ?? 'ebook', initGs);
+    const buffer = postTransfer(out);
+    reply({ id, type: 'result', result: buffer, reached: true, engine: 'ghostscript' }, [buffer]);
   } catch (err) {
-    (self as unknown as Worker).postMessage({
+    reply({
       id,
+      type: 'error',
       error: err instanceof Error ? err.message : String(err),
-    } satisfies CompressResponse);
+    });
   }
 };
