@@ -10,11 +10,15 @@
  * Phase 2 note: add the bundled pdf.js worker URL to PRECACHE (or rely
  * on the runtime worker cache below, which covers it after first use).
  */
-const SHELL_CACHE = 'filebound-shell-v1';
-const ASSET_CACHE = 'filebound-assets-v1';
+const SHELL_CACHE = 'filebound-shell-v2';
+const ASSET_CACHE = 'filebound-assets-v2';
 
 const PRECACHE = [
   '/',
+  '/app/',
+  '/apple-touch-icon.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
   '/privacy/',
   '/about/',
   '/offline/',

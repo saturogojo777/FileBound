@@ -10,6 +10,8 @@ interface Props {
   ogImage?: string;
   ogType?: 'website' | 'article';
   noindex?: boolean;
+  /** App shell mode (/app): no site header/footer, fixed app viewport. */
+  bare?: boolean;
 }
 
 const {
@@ -18,6 +20,7 @@ const {
   ogImage = '/og/default.png',
   ogType = 'website',
   noindex = false,
+  bare = false,
 } = Astro.props;
 
 // Absolute URLs when the deployment sets ASTRO_SITE (Cloudflare Pages
@@ -43,6 +46,10 @@ const jsonLd = {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#22505A" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="FileBound" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
@@ -66,18 +73,22 @@ const jsonLd = {
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
     <title>{title}</title>
   </head>
-  <body class="flex min-h-screen flex-col">
+  <body class={bare ? 'flex h-dvh flex-col overflow-hidden' : 'flex min-h-screen flex-col'}>
     <a
       href="#content"
       class="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-paper"
     >
       Skip to content
     </a>
-    <SiteHeader />
-    <main id="content" class="mx-auto w-full max-w-5xl flex-1 px-5 sm:px-8">
+    {!bare && <SiteHeader />}
+    {bare ? (
       <slot />
-    </main>
-    <SiteFooter />
+    ) : (
+      <main id="content" class="mx-auto w-full max-w-5xl flex-1 px-5 sm:px-8">
+        <slot />
+      </main>
+    )}
+    {!bare && <SiteFooter />}
     <script>
       // Register the offline shell in production builds only, so dev stays uncached.
       if (import.meta.env.PROD && 'serviceWorker' in navigator) {

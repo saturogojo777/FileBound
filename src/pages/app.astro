@@ -1,0 +1,15 @@
+---
+import Layout from '../layouts/Layout.astro';
+import App from '../components/app/App';
+---
+
+<Layout
+  title="FileBound App — PDF tools in your pocket"
+  description="The FileBound app: all eight PDF tools on your phone, processed entirely on-device. Installable, offline-ready, no uploads."
+  noindex
+  bare
+>
+  <div id="content" class="min-h-0 flex-1">
+    <App client:load />
+  </div>
+</Layout>

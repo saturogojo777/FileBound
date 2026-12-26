@@ -78,3 +78,91 @@ body::after {
     animation: none;
   }
 }
+
+/* ---- FileBound app (/app) — smooth motion system ---- */
+@keyframes fb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fb-screen-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fb-pop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes fb-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fb-rise {
+  animation: fb-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fb-screen-in {
+  animation: fb-screen-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fb-pop {
+  animation: fb-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fb-toast {
+  animation: fb-toast-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.fb-app {
+  -webkit-tap-highlight-color: transparent;
+}
+.fb-app .fb-scroll {
+  scrollbar-width: none;
+}
+.fb-app .fb-scroll::-webkit-scrollbar {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fb-app .fb-rise,
+  .fb-app .fb-screen-in,
+  .fb-app .fb-pop,
+  .fb-app .fb-toast {
+    animation: none !important;
+  }
+  .fb-app * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+.fb-app.fb-reduced .fb-rise,
+.fb-app.fb-reduced .fb-screen-in,
+.fb-app.fb-reduced .fb-pop,
+.fb-app.fb-reduced .fb-toast {
+  animation: none !important;
+}
+.fb-app.fb-reduced * {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+}
