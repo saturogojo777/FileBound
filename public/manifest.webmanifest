@@ -1,0 +1,19 @@
+{
+  "name": "FileBound — PDF tools that never upload",
+  "short_name": "FileBound",
+  "description": "Free, open-source PDF toolkit that runs entirely in your browser. No uploads, no accounts, no ads.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F3F1EC",
+  "theme_color": "#22505A",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

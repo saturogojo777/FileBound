@@ -1,0 +1,45 @@
+{
+  "name": "filebound",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Free, open-source, 100% client-side PDF toolkit. Your files never leave your device.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@astrojs/react": "^5.0.7",
+    "@fontsource-variable/fraunces": "^6.0.0",
+    "@fontsource-variable/inter": "^6.0.0",
+    "astro": "^6.4.8",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-astro": "^3.2.3",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -529,7 +529,7 @@ No gradients-as-decoration, no glassmorphism, no purple/blue anything.
 | Token | Value | Use |
 |-------|-------|-----|
 | Paper | `#F3F1EC` | Page background (warm ivory, matched in tests) |
-| Ink | `#22302F` (derived) | Body text, headlines |
+| Ink | `#1B1E22` (exact value from owner's design artboard — corrected 26 Dec 2026) | Body text, headlines |
 | Teal accent | `#22505A` | Primary actions, dropzone border, selection, links |
 | Teal deep | `#193E46` (hover) | Button hover / pressed |
 | Paper card | `#FBFAF6` | Tool sheets, dropzone interior |
@@ -600,3 +600,22 @@ No gradients-as-decoration, no glassmorphism, no purple/blue anything.
 **Next step:** your corrections/approval on this document and on
 `COMPETITIVE-STRATEGY.md`. On your explicit go-ahead, Phase 1 starts.
 Until then: no code.
+
+### Decision record — approved by owner, 26 December 2026
+
+1. **Ghostscript-WASM (AGPL-3.0): APPROVED.** FileBound's model is
+   free/open-source anyway, so AGPL fits rather than conflicts.
+2. **`@cantoo/pdf-lib` (MIT) for encryption: APPROVED** (subject to the
+   Phase-2 interop spike).
+3. **Astro + React islands + Tailwind v4: APPROVED.**
+4. **OCR English-only at v1 launch: APPROVED.**
+5. **Protect scope (open + owner password, permission toggles;
+   selective removal post-v1): APPROVED.**
+6. **Repo licence: AGPL-3.0** (consistent with decision 1).
+7. **Launch host: Cloudflare Pages** (free tier, unlimited bandwidth,
+   easy custom domain).
+8. **Design token correction:** Ink is `#1B1E22` per the owner's design
+   artboard (supersedes the `#22302F` draft in §5).
+
+Phase 1 approved to start. One phase at a time; each phase tested and
+committed with proof before moving on.

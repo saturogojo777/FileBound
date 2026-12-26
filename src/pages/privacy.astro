@@ -1,0 +1,105 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Privacy — FileBound"
+  description="FileBound processes PDFs entirely in your browser. No uploads, no accounts, no file analytics. Read exactly what happens to your files."
+>
+  <article class="animate-fade-in-up max-w-3xl pt-12 sm:pt-16">
+    <p class="text-xs font-semibold tracking-[0.22em] text-accent uppercase">Privacy</p>
+    <h1 class="mt-4 font-display text-4xl leading-tight font-semibold tracking-tight text-ink sm:text-5xl">
+      Your files stay in this tab.
+    </h1>
+    <p class="mt-5 text-lg leading-relaxed text-ink/75">
+      Most online PDF tools upload your document to a server, process it there, and promise to
+      delete it within an hour or two. FileBound has no server to upload to. This page explains —
+      precisely — what does and doesn’t happen to your files.
+    </p>
+
+    <div class="prose-filebound mt-10 space-y-10 text-base leading-relaxed text-ink/80">
+      <section>
+        <h2 class="font-display text-2xl font-semibold text-ink">What happens to your file</h2>
+        <ol class="mt-3 list-decimal space-y-2 pl-6">
+          <li>
+            You choose a file. The browser reads it into memory as bytes (
+            <code class="rounded bg-card px-1.5 py-0.5 font-mono text-sm">ArrayBuffer</code>).
+          </li>
+          <li>
+            JavaScript and WebAssembly libraries bundled with this page do the work, on your device.
+          </li>
+          <li>You download the result. Nothing is sent over the network at any step.</li>
+          <li>Close or reload the tab and the in-memory copies are gone.</li>
+        </ol>
+        <p class="mt-3">
+          You can verify this in under a minute: open your browser’s developer tools → Network tab,
+          run any tool, and watch — there is no request carrying your file. Our automated test suite
+          asserts exactly that on every tool page before release.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="font-display text-2xl font-semibold text-ink">What we don’t collect</h2>
+        <ul class="mt-3 list-disc space-y-2 pl-6">
+          <li>
+            <strong>No accounts</strong> — there is no user database.
+          </li>
+          <li>
+            <strong>No file analytics</strong> — we never see, log, or measure your documents, their
+            names, sizes, or contents.
+          </li>
+          <li>
+            <strong>No ad trackers</strong> — no advertising networks, no behavioural profiling.
+          </li>
+          <li>
+            <strong>No third-party code at runtime</strong> — fonts, the PDF renderer, and the
+            processing engines are self-hosted with the site, not loaded from CDNs that could
+            observe your use.
+          </li>
+        </ul>
+        <p class="mt-3">
+          One honest nuance: like any website, our static host receives the usual request metadata
+          (IP address, browser type, which page you asked for) when your browser fetches these
+          pages. That is the host serving HTML — it never receives your PDFs, because PDFs are never
+          requested by anything.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="font-display text-2xl font-semibold text-ink">Passwords</h2>
+        <p class="mt-3">
+          When you protect or unlock a PDF, the password is used only inside this tab to encrypt or
+          decrypt your file. It is never transmitted, stored, or logged. The corollary is important:
+          <strong>if you forget a password you set, it cannot be recovered</strong> — not by us, not
+          by anyone. Keep it somewhere safe.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="font-display text-2xl font-semibold text-ink">Offline &amp; caching</h2>
+        <p class="mt-3">
+          FileBound installs as a web app (PWA). The service worker caches this site’s own code —
+          pages, styles, fonts and engine files — so the toolkit keeps working offline after a first
+          visit. <strong>Your files are never cached</strong>: they live only in memory for the
+          duration of the tab.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="font-display text-2xl font-semibold text-ink">Open source</h2>
+        <p class="mt-3">
+          “Don’t trust us — check.” FileBound is free and open-source software under AGPL-3.0. The
+          complete source, including the exact code that runs here, is public in the repository
+          linked from the{' '}
+          <a
+            href="/about/"
+            class="font-medium text-accent underline underline-offset-4 hover:text-accent-deep"
+          >
+            About page
+          </a>
+          . You can run your own copy from the same static files.
+        </p>
+      </section>
+    </div>
+  </article>
+</Layout>

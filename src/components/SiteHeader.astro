@@ -1,0 +1,62 @@
+---
+const nav = [
+  { href: '/', label: 'Toolkit' },
+  { href: '/privacy/', label: 'Privacy' },
+  { href: '/about/', label: 'About' },
+];
+---
+
+<header class="border-b border-rule">
+  <div class="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-8">
+    <a href="/" class="group flex items-center gap-3" aria-label="FileBound home">
+      <svg
+        width="34"
+        height="34"
+        viewBox="0 0 64 64"
+        fill="none"
+        aria-hidden="true"
+        class="shrink-0"
+      >
+        <rect x="6" y="10" width="42" height="48" rx="5" fill="#22505A"></rect>
+        <rect
+          x="16"
+          y="4"
+          width="42"
+          height="48"
+          rx="5"
+          fill="#FBFAF6"
+          stroke="#22505A"
+          stroke-width="3"
+        ></rect>
+        <text
+          x="37"
+          y="37"
+          text-anchor="middle"
+          font-family="Georgia, 'Times New Roman', serif"
+          font-size="26"
+          font-weight="700"
+          fill="#22505A"
+        >
+          F
+        </text>
+      </svg>
+      <span class="font-display text-[26px] leading-none font-semibold tracking-tight text-ink">
+        File<span class="text-accent">Bound</span>
+      </span>
+    </a>
+
+    <nav aria-label="Primary" class="flex items-center gap-5 sm:gap-7">
+      {nav.map((item) => (
+        <a
+          href={item.href}
+          class="text-sm font-medium text-ink/75 transition-colors hover:text-accent"
+        >
+          {item.label}
+        </a>
+      ))}
+      <span class="hidden rounded-full border border-accent/35 px-3 py-1 text-[11px] font-semibold tracking-[0.12em] text-accent uppercase md:inline-block">
+        Runs on your device
+      </span>
+    </nav>
+  </div>
+</header>

@@ -1,0 +1,46 @@
+---
+import '../styles/global.css';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title = 'FileBound — Free PDF tools that never upload your files',
+  description = 'Compress, merge, split, watermark, protect, rotate and OCR PDFs entirely in your browser. No uploads, no accounts, no ads, no limits.',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#22505A" />
+    <meta name="description" content={description} />
+    <meta name="generator" content={Astro.generator} />
+    <title>{title}</title>
+  </head>
+  <body class="flex min-h-screen flex-col">
+    <SiteHeader />
+    <main class="mx-auto w-full max-w-5xl flex-1 px-5 sm:px-8">
+      <slot />
+    </main>
+    <SiteFooter />
+    <script>
+      // Register the offline shell in production builds only, so dev stays uncached.
+      if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {
+            // Offline support is a progressive enhancement; never break the page for it.
+          });
+        });
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,106 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { tools } from '../data/tools';
+
+const trustPoints = [
+  {
+    title: 'No upload — ever',
+    body: 'Files are read into this tab\u2019s memory, processed by JavaScript/WebAssembly, and downloaded again. There is no server endpoint to send them to.',
+  },
+  {
+    title: 'No account, no ads',
+    body: 'No sign-up wall, no daily counter, no ad network. Limits here are only your device\u2019s memory — we warn before you hit them.',
+  },
+  {
+    title: 'Works offline',
+    body: 'After your first visit, FileBound installs as a lightweight web app (PWA). The aeroplane-mode test is in the footer link.',
+  },
+];
+---
+
+<Layout>
+  <section class="animate-fade-in-up pt-12 pb-10 sm:pt-16">
+    <p class="text-xs font-semibold tracking-[0.22em] text-accent uppercase">
+      Free · Open source · On-device
+    </p>
+    <h1 class="mt-5 max-w-3xl font-display text-5xl leading-[1.02] font-semibold tracking-tight text-ink sm:text-6xl">
+      Your PDFs never leave the desk.
+    </h1>
+    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-ink/75">
+      Compress, merge, split, watermark, protect, rearrange and OCR documents without uploading them
+      anywhere. FileBound runs entirely in your browser — close the tab and everything is gone,
+      because it never went anywhere in the first place.
+    </p>
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a
+        href="#tools"
+        class="inline-flex items-center gap-2 rounded-xl bg-accent px-6 py-3 font-display text-base font-semibold text-paper shadow-sm transition-colors hover:bg-accent-deep"
+      >
+        Browse the tools <span aria-hidden="true">↓</span>
+      </a>
+      <a
+        href="/privacy/"
+        class="inline-flex items-center gap-2 rounded-xl border-2 border-rule bg-card px-6 py-3 font-display text-base font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+      >
+        How the privacy works
+      </a>
+    </div>
+  </section>
+
+  <section id="tools" aria-labelledby="tools-heading" class="scroll-mt-8">
+    <div class="flex items-end justify-between gap-4 border-t-2 border-ink pt-8">
+      <h2 id="tools-heading" class="font-display text-3xl font-semibold tracking-tight text-ink">
+        The toolkit
+      </h2>
+      <p class="font-display text-lg text-ink/50 italic">eight papers, one binder</p>
+    </div>
+
+    <ol class="mt-2">
+      {tools.map((tool) => (
+        <li>
+          <a
+            href={tool.href}
+            class="group flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-rule py-5 transition-colors hover:bg-card sm:flex-nowrap"
+          >
+            <span class="w-12 shrink-0 font-display text-xl font-semibold text-accent">
+              {tool.numeral}
+            </span>
+            <span class="w-52 shrink-0 font-display text-2xl font-semibold tracking-tight text-ink group-hover:text-accent">
+              {tool.name}
+            </span>
+            <span class="min-w-52 flex-1 text-sm leading-relaxed text-ink/65">
+              {tool.description}
+            </span>
+            <span
+              aria-hidden="true"
+              class="ml-auto shrink-0 font-display text-xl text-accent transition-transform duration-200 group-hover:translate-x-1"
+            >
+              →
+            </span>
+          </a>
+        </li>
+      ))}
+    </ol>
+    <p class="mt-4 text-sm text-ink/55">
+      Pages are being built tool by tool (Phase 3). Each one opens as a simple sheet like this index
+      — drop a file, adjust, download.
+    </p>
+  </section>
+
+  <section aria-labelledby="how-heading" class="mt-16">
+    <h2
+      id="how-heading"
+      class="border-t border-rule pt-8 font-display text-3xl font-semibold tracking-tight text-ink"
+    >
+      Why “on-device” is different
+    </h2>
+    <div class="mt-8 grid gap-6 md:grid-cols-3">
+      {trustPoints.map((point) => (
+        <article class="border-t-2 border-accent pt-4">
+          <h3 class="font-display text-xl font-semibold text-ink">{point.title}</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink/70">{point.body}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+</Layout>

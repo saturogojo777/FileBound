@@ -1,0 +1,74 @@
+---
+/*
+ * Presentational dropzone shell (Phase 1). The interactive React version
+ * with real file intake lands with each tool in Phase 3 — see PLAN.md.
+ */
+interface Props {
+  label?: string;
+  description?: string;
+  acceptLabel?: string;
+  disabled?: boolean;
+}
+
+const {
+  label = 'Drop your file here',
+  description = 'or click to browse — it never leaves this device',
+  acceptLabel = 'PDF file',
+  disabled = true,
+} = Astro.props;
+---
+
+<div
+  class:list={[
+    'flex min-h-60 flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed px-4 py-10 text-center',
+    disabled
+      ? 'cursor-not-allowed border-rule bg-card/60'
+      : 'cursor-pointer border-accent/60 bg-card transition-colors hover:border-accent hover:bg-accent-tint',
+  ]}
+  aria-disabled={disabled ? 'true' : undefined}
+>
+  <svg
+    width="56"
+    height="56"
+    viewBox="0 0 64 64"
+    fill="none"
+    aria-hidden="true"
+    class="text-accent"
+  >
+    <rect
+      x="12"
+      y="8"
+      width="40"
+      height="48"
+      rx="4"
+      stroke="currentColor"
+      stroke-width="2.5"
+      opacity="0.35"
+    ></rect>
+    <rect
+      x="18"
+      y="14"
+      width="36"
+      height="44"
+      rx="3"
+      stroke="currentColor"
+      stroke-width="2.5"
+    ></rect>
+    <path
+      d="M36 42V28M36 28L29 35M36 28L43 35"
+      stroke="currentColor"
+      stroke-width="2.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    ></path>
+  </svg>
+
+  <div>
+    <p class="font-display text-xl font-semibold text-ink">{label}</p>
+    <p class="mt-1.5 text-sm text-ink/65">{description}</p>
+  </div>
+
+  <span class="rounded-full bg-accent-tint px-3 py-1 text-xs font-semibold tracking-wide text-accent">
+    {acceptLabel}
+  </span>
+</div>
