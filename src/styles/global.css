@@ -210,3 +210,22 @@ body::after {
 .fb-app.fb-reduced .fb-dot {
   animation: none !important;
 }
+
+/* ---- Dark desk theme (html.dark) — token overrides only.
+   Every token utility re-themes at runtime because Tailwind v4
+   references these variables. Light values stay untouched above. ---- */
+html {
+  color-scheme: light;
+}
+html.dark {
+  --color-paper: #14161a;
+  --color-card: #1e2127;
+  --color-ink: #ece9e0;
+  --color-accent: #63a7b2;
+  --color-accent-deep: #4d8b97;
+  --color-accent-tint: #63a7b226;
+  --color-rule: #32363f;
+  --color-brick: #cb7263;
+  --color-success: #63b08c;
+  color-scheme: dark;
+}
