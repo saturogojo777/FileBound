@@ -56,7 +56,11 @@ describe('saveBytesNative', () => {
       expect.objectContaining({ path: 'FileBound/report.pdf', directory: 'DOCUMENTS' }),
     );
     expect(mocks.share).toHaveBeenCalledWith(expect.objectContaining({ title: 'report.pdf' }));
-    expect(res).toMatchObject({ name: 'report.pdf', directory: 'Documents' });
+    expect(res).toMatchObject({
+      name: 'report.pdf',
+      directory: 'Documents',
+      folderPath: 'Documents/FileBound',
+    });
   });
 
   it('never overwrites: skips to (1), (2) when names are taken', async () => {
@@ -79,6 +83,9 @@ describe('saveBytesNative', () => {
     });
     const res = await saveBytesNative('aGVsbG8=', 'report.pdf');
     expect(res.directory).toBe('External');
+    // Fallback location must be reportable so the UI can tell the user
+    // the file is in (hidden) app-specific storage, not Documents.
+    expect(res.folderPath).toBe('Android/data/com.filebound.app/files/FileBound');
     expect(mocks.writeFile).toHaveBeenCalledTimes(2);
   });
 

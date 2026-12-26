@@ -335,7 +335,7 @@ const STR = {
     aboutSub: 'Free & open source (AGPL-3.0)',
     privacy: 'Privacy',
     privacySub: 'Nothing ever uploads — read how',
-    versionLine: 'FileBound 1.2.0 · Made to never upload',
+    versionLine: 'FileBound 1.2.1 · Made to never upload',
     backAria: 'Back to all tools',
     loadingTool: 'Loading tool…',
     splashTagline: 'Your desk, in your pocket.',
@@ -403,7 +403,7 @@ const STR = {
     aboutSub: 'مفت اور اوپن سورس (AGPL-3.0)',
     privacy: 'رازداری',
     privacySub: 'کچھ بھی اپلوڈ نہیں ہوتا — طریقہ پڑھیں',
-    versionLine: 'FileBound 1.2.0 · کبھی اپلوڈ نہ کرنے کے لیے بنایا گیا',
+    versionLine: 'FileBound 1.2.1 · کبھی اپلوڈ نہ کرنے کے لیے بنایا گیا',
     backAria: 'تمام ٹولز پر واپس',
     loadingTool: 'ٹول لوڈ ہو رہا ہے…',
     splashTagline: 'آپ کی میز، آپ کی جیب میں۔',
@@ -1176,7 +1176,12 @@ export default function App() {
   const [activeToolSlug, setActiveToolSlug] = useState<string | null>(null);
   const [toolReturnTab, setToolReturnTab] = useState<TabId>('home');
   const [files, setFiles] = useState<SavedFile[]>(() => store.list());
-  const [toast, setToast] = useState<{ id: number; name: string; error?: string } | null>(null);
+  const [toast, setToast] = useState<{
+    id: number;
+    name: string;
+    error?: string;
+    detail?: string;
+  } | null>(null);
   const [splashPhase, setSplashPhase] = useState<'show' | 'hide' | 'gone'>('show');
   const [reduceMotion, setReduceMotion] = useState(false);
   const [lang, setLang] = useState<Lang>('en');
@@ -1444,7 +1449,16 @@ export default function App() {
       try {
         const data = await blobToBase64(file.blob);
         const saved = await saveBytesNative(data, file.name);
-        setToast({ id: Date.now(), name: saved.name });
+        setToast({
+          id: Date.now(),
+          name: saved.name,
+          // App-specific storage is hidden from file managers — when the
+          // Documents write fell back, tell the user where to find it.
+          detail:
+            saved.directory === 'External'
+              ? `Couldn't write to Documents — saved in app storage (${saved.folderPath})`
+              : undefined,
+        });
         return;
       } catch (err) {
         setToast({
@@ -1586,14 +1600,19 @@ export default function App() {
                 <CheckIcon className="h-3 w-3" />
               )}
             </span>
-            <span className="truncate text-[13px] font-medium">
-              {toast.error ? (
-                toast.error
-              ) : (
-                <>
-                  Saved on this device · <span className="text-paper/70">{toast.name}</span>
-                </>
-              )}
+            <span className="flex min-w-0 flex-col text-[13px] font-medium">
+              <span className="truncate">
+                {toast.error ? (
+                  toast.error
+                ) : (
+                  <>
+                    Saved on this device · <span className="text-paper/70">{toast.name}</span>
+                  </>
+                )}
+              </span>
+              {toast.detail ? (
+                <span className="text-[11px] leading-snug text-paper/70">{toast.detail}</span>
+              ) : null}
             </span>
           </button>
         </div>

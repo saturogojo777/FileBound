@@ -6,6 +6,7 @@ import {
   PDFRawStream,
   PDFRef,
   PDFStream,
+  PDFString,
   decodePDFRawStream,
   degrees,
 } from '@cantoo/pdf-lib';
@@ -202,9 +203,11 @@ function normalizeResourceName(raw: string): string {
  * (plus, over-approximated, its form XObjects' contents), union those
  * names per distinct Resources dictionary object — a dictionary shared
  * by several pages keeps the union of their needs — then delete unused
- * category entries. Pages with annotations, or with content we cannot
- * decode, poison their dictionaries (never pruned). Follow with
- * pruneUnreachableObjects() to reclaim the orphaned objects.
+ * category entries. Annotation appearance streams (/AP) and /DA strings
+ * are scanned too, so annotated/linked pages prune safely; only
+ * undecodable content or appearance streams poison their dictionaries
+ * (never pruned). Follow with pruneUnreachableObjects() to reclaim the
+ * orphaned objects.
  */
 export function pruneUnusedPageResources(doc: PDFDocument): void {
   const ctx = doc.context;
@@ -317,6 +320,59 @@ export function pruneUnusedPageResources(doc: PDFDocument): void {
     return true;
   };
 
+  /**
+   * Collect resource names referenced by a page's annotations: their
+   * appearance streams (/AP — Form XObjects for the /N, /R, /D states,
+   * each a stream or a dict of state streams) and /DA default-appearance
+   * strings (font names). Appearance streams' own /Resources dicts are
+   * appended to `dicts`. Returns false on anything undecidable — the
+   * caller poisons the page's dictionaries instead of pruning.
+   */
+  const annotationNames = (
+    leaf: PDFDict,
+    dicts: PDFDict[],
+    into: Set<string>,
+    seen: Set<object>,
+  ): boolean => {
+    const annots = resolve(leaf.get(PDFName.of('Annots')));
+    if (annots === undefined) return true;
+    if (!(annots instanceof PDFArray)) return false;
+    for (const item of annots.asArray()) {
+      const annot = resolve(item);
+      if (!(annot instanceof PDFDict)) return false;
+      const da = annot.get(PDFName.of('DA'));
+      if (typeof da === 'string') collectNames(da, into);
+      else if (da instanceof PDFString) collectNames(da.toString(), into);
+      const ap = annot.lookupMaybe(PDFName.of('AP'), PDFDict);
+      if (!ap) continue;
+      for (const stateKey of ap.keys()) {
+        const state = resolve(ap.get(stateKey));
+        const streams: PDFStream[] = [];
+        if (state instanceof PDFStream) {
+          streams.push(state);
+        } else if (state instanceof PDFDict) {
+          for (const key of state.keys()) {
+            const stream = resolve(state.get(key));
+            if (stream instanceof PDFStream) streams.push(stream);
+          }
+        }
+        for (const stream of streams) {
+          if (seen.has(stream)) continue;
+          seen.add(stream);
+          const text = streamText(stream);
+          if (text === null) return false;
+          collectNames(text, into);
+          const formResources = stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict);
+          if (formResources) {
+            dicts.push(formResources);
+            if (!walkForms(formResources, dicts, into, seen)) return false;
+          }
+        }
+      }
+    }
+    return true;
+  };
+
   for (const page of doc.getPages()) {
     const leaf: PDFDict = page.node;
     const dicts: PDFDict[] = [];
@@ -326,20 +382,6 @@ export function pruneUnusedPageResources(doc: PDFDocument): void {
       for (const dict of dicts) poisoned.add(dict);
     };
 
-    // Annotations may reference resources from appearance streams we do
-    // not scan — leave such pages (and anything sharing their dicts)
-    // alone. (pdf-lib stamps an empty /Annots [] on pages it creates;
-    // only a non-empty array is a real poison signal.)
-    const annots = resolve(leaf.get(PDFName.of('Annots')));
-    const hasAnnotations = !(
-      annots === undefined ||
-      (annots instanceof PDFArray && annots.asArray().length === 0)
-    );
-    if (hasAnnotations) {
-      walkForms(pageResources, dicts, null, new Set());
-      poison();
-      continue;
-    }
     const texts = contentTexts(leaf);
     if (texts === null) {
       walkForms(pageResources, dicts, null, new Set());
@@ -348,7 +390,16 @@ export function pruneUnusedPageResources(doc: PDFDocument): void {
     }
     const used = new Set<string>();
     for (const text of texts) collectNames(text, used);
-    if (!walkForms(pageResources, dicts, used, new Set())) {
+    // Annotations (links, widgets, stamps…) may draw through appearance
+    // streams or /DA strings — scan those too so annotated pages can be
+    // pruned without breaking them. (pdf-lib stamps an empty /Annots []
+    // on pages it creates; the scan simply finds nothing there.)
+    const seenStreams = new Set<object>();
+    if (!annotationNames(leaf, dicts, used, seenStreams)) {
+      poison();
+      continue;
+    }
+    if (!walkForms(pageResources, dicts, used, seenStreams)) {
       poison();
       continue;
     }

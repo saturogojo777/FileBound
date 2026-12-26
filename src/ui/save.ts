@@ -12,7 +12,9 @@ import { nextSavedName } from '../lib/download';
  * where scoped storage doesn't yet apply) and the plugin prompts for
  * them at write time. `requestPermissions()` up-front makes that
  * prompt happen deliberately, in save context, instead of failing
- * mid-write. If the user denies (or the device is exotic), app-specific
+ * mid-write. The manifest also sets requestLegacyExternalStorage so
+ * Android 10 keeps honouring the legacy model. If the user denies
+ * (or the device is exotic), app-specific
  * external storage (`Directory.External`) needs no permission on any
  * API level and is the fallback — the share sheet then hands the file
  * to wherever the user wants it. A total failure throws: callers must
@@ -27,7 +29,17 @@ export interface NativeSaveResult {
   name: string;
   uri: string;
   directory: 'Documents' | 'External';
+  /**
+   * Human-readable folder the file was saved into, for user-facing
+   * messages. The External fallback is app-specific storage
+   * (Android/data/<appId>/files), which file managers hide — callers
+   * must tell the user when that is where the file went.
+   */
+  folderPath: string;
 }
+
+/** App id from capacitor.config.ts — used only for display paths. */
+const APP_ID = 'com.filebound.app';
 
 async function pathExists(directory: Directory, path: string): Promise<boolean> {
   try {
@@ -61,8 +73,16 @@ export async function saveBytesNative(dataBase64: string, name: string): Promise
   }
 
   const targets = [
-    { directory: Directory.Documents, label: 'Documents' as const },
-    { directory: Directory.External, label: 'External' as const },
+    {
+      directory: Directory.Documents,
+      label: 'Documents' as const,
+      folderPath: 'Documents/FileBound',
+    },
+    {
+      directory: Directory.External,
+      label: 'External' as const,
+      folderPath: `Android/data/${APP_ID}/files/FileBound`,
+    },
   ];
   let lastError: unknown = null;
   for (const target of targets) {
@@ -79,7 +99,12 @@ export async function saveBytesNative(dataBase64: string, name: string): Promise
       } catch {
         /* share sheet dismissed — the file is saved regardless */
       }
-      return { name: finalName, uri: saved.uri, directory: target.label };
+      return {
+        name: finalName,
+        uri: saved.uri,
+        directory: target.label,
+        folderPath: target.folderPath,
+      };
     } catch (err) {
       lastError = err;
     }
