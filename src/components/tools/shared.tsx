@@ -244,7 +244,7 @@ export function EntryRow({
   extra?: ReactNode;
 }) {
   return (
-    <li className="rounded-xl border border-rule bg-paper px-4 py-3">
+    <div className="rounded-xl border border-rule bg-paper px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink" title={entry.name}>
           {entry.name}
@@ -274,6 +274,6 @@ export function EntryRow({
       {entry.error && <p className="mt-1.5 text-xs font-medium text-brick">{entry.error}</p>}
       {entry.needsPassword && onUnlock && <PasswordInline entry={entry} onUnlock={onUnlock} />}
       {extra}
-    </li>
+    </div>
   );
 }

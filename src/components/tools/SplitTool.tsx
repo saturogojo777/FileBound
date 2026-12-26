@@ -148,7 +148,7 @@ export default function SplitTool() {
 
       {entry && (
         <section className={panelClass} aria-label="Split options">
-          <ul className="space-y-2.5">
+          <div className="space-y-2.5">
             <EntryRow
               entry={entry}
               onRemove={() => {
@@ -157,7 +157,7 @@ export default function SplitTool() {
               }}
               onUnlock={onUnlock}
             />
-          </ul>
+          </div>
 
           {ready && (
             <div className="mt-6 space-y-5">

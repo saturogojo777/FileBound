@@ -192,11 +192,11 @@ export default function CompressTool() {
             </Eyebrow>
           </div>
 
-          <ul className="space-y-2.5">
+          <div className="space-y-2.5">
             {entries.map((entry) => {
               const r = results[entry.id];
               return (
-                <span key={entry.id} className="block">
+                <div key={entry.id}>
                   <EntryRow entry={entry} onRemove={remove} />
                   {entry.needsPassword && (
                     <p className="mt-1 text-xs font-medium text-brick">
@@ -223,10 +223,10 @@ export default function CompressTool() {
                       </button>
                     </div>
                   )}
-                </span>
+                </div>
               );
             })}
-          </ul>
+          </div>
 
           <div className="mt-6 space-y-5">
             <div>

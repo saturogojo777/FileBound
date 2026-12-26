@@ -130,9 +130,9 @@ export default function MergeTool() {
             </button>
           </div>
 
-          <ol className="space-y-2.5">
+          <div className="space-y-2.5">
             {entries.map((entry, i) => (
-              <li
+              <div
                 key={entry.id}
                 draggable={!busy}
                 onDragStart={() => {
@@ -190,9 +190,9 @@ export default function MergeTool() {
                     </div>
                   </div>
                 </div>
-              </li>
+              </div>
             ))}
-          </ol>
+          </div>
 
           <div className="mt-5 space-y-3">
             <SizeNotice totalBytes={totalBytes} />

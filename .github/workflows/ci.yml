@@ -19,3 +19,38 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Static half of the Phase 4 privacy gate: no external endpoints
+      # or network channels in the built output.
+      - run: npm run privacy:check
+
+  # Runtime half of the privacy gate (Phase 4 release gate): Playwright
+  # intercepts every request while each tool processes a real file and
+  # asserts nothing leaves the device. Also proves engines stay lazy.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npx playwright test
+
+  # Verifies the Astro 7 upgrade path continuously. Astro 7.5 requires
+  # Node >=22.23.4 (the build sandbox runs 22.22.3, so the upgrade
+  # itself is not committed yet); this job proves it builds on current
+  # Node 22 so the upgrade is a one-command follow-up.
+  astro7-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install astro@latest @astrojs/react@latest
+      - run: npm run build

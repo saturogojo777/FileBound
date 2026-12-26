@@ -636,3 +636,35 @@ Phase 2 (PDF.js + Ghostscript second readers). In-browser click-through
 verification is diarised into Phase 4 (no browser in the build sandbox);
 the Astro 7 upgrade (fixes the 7 audit advisories in the build
 toolchain) is likewise queued for Phase 4.
+
+### Phase 4 completion record — 26 December 2026
+
+- **Privacy gate (release gate):** two halves. Static — `scripts/privacy-check.mjs`
+  scans `dist/` for external URLs/channels against a classified allowlist (library
+  namespace identifiers, doc comments, Tesseract's unused CDN defaults) and asserts
+  the local OCR overrides shipped; runs in CI after build and as a vitest case.
+  Runtime — Playwright suite (`tests/e2e/privacy.spec.ts`) intercepts every request
+  while each tool intakes real fixtures and asserts same-origin GETs only, zero
+  bodies, engines lazy (no GS wasm / tessdata on page load). Runs in CI against the
+  production build; the same suite is the Phase 5 pre-launch check on the live URL.
+  (Local sandbox has no browser and its egress allowlist blocks the Playwright CDN,
+  so the runtime half executes in CI — first run diarised at push.)
+- **Corpus:** empty/png-renamed/text-renamed/header-only files, deep-truncated PDFs.
+  Found + fixed: pdf-lib "recovers" severely truncated files into 0-page zombie
+  documents; `loadPdf`/`probePdf` now reject page-less parses as damaged. Also:
+  300-page organise correctness, wrong-password error codes.
+- **Performance budgets (verified in dist/):** landing page loads zero JS; tool
+  pages load only their own island chunk; Ghostscript (16 MB) and Tesseract assets
+  fetch strictly on demand; thumbnails IntersectionObserver-lazy.
+- **Accessibility:** skip link, arrow-button keyboard reorder in Merge/Images and
+  new ←/→ move buttons in the PageGrid, teal focus states, contrast re-verified.
+- **Astro 7:** attempted — 7.5.3 hard-gates Node < 22.23.4 at runtime (sandbox:
+  22.22.3), so the upgrade is not committed; a CI `astro7-smoke` job installs
+  latest Astro 7 + React plugin and builds on every push, keeping the upgrade a
+  one-command follow-up on any current Node. The 7 audit advisories remain
+  build-toolchain-only (production output is static, zero-JS landing).
+- **Browser matrix:** no browser exists in the build sandbox; the matrix is
+  covered by (a) CI Chromium privacy suite, (b) a human click-through checklist
+  handed to the owner with the Phase 4 report, (c) Phase 5 live-URL smoke.
+- **i18n readiness:** v1 ships English; strings live in the tool components
+  (noted honestly — full string centralisation deferred to post-v1 if pursued).

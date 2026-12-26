@@ -14,3 +14,7 @@ public/tesseract/core/
 
 # PDF.js standard fonts copied by scripts/prepare-assets.mjs
 public/pdfjs/
+
+# Playwright artifacts
+test-results/
+playwright-report/

@@ -14,9 +14,14 @@ Licensed under **AGPL-3.0**. See `PLAN.md` for the full build plan and
   spikes: AES-256 encryption that opens in independent readers (PDF.js, Ghostscript),
   Ghostscript-WASM compression in Node + browser Worker, and fully self-hosted
   Tesseract.js OCR (no CDN). 71 tests pass, including real-engine runs.
-- **Phase 3 — complete.** All eight tool UIs are built and wired to the core library
-  (drag-and-drop intake, password flows, thumbnails, worker-based compression/OCR).
-  Remaining: in-browser smoke pass (Phase 4 hardening) and the Astro 7 upgrade.
+- **Phase 3 — complete.** All eight tool UIs are built and wired to the core library.
+- **Phase 4 — complete.** Testing & hardening: corpus edge-case tests (80+ passing),
+  a static privacy gate over the built assets (`npm run privacy:check`), a Playwright
+  privacy suite intercepting every request per tool (runs in CI), keyboard reorder
+  paths, performance budgets verified (landing page ships zero JS; engines lazy).
+  Remaining before launch: the Astro 7 upgrade (one command on Node ≥ 22.23.4 —
+  CI smoke-verifies it continuously), a human browser-matrix click-through, and the
+  Phase 5 launch itself.
 
 ## Develop
 
@@ -26,7 +31,9 @@ npm run dev       # dev server on http://localhost:4321 (OCR assets prepared aut
 npm run build     # static production build into dist/
 npm run preview   # preview the production build
 npm run typecheck # astro check
-npm test          # vitest — 71 tests incl. real Ghostscript-WASM + Tesseract runs
+npm test          # vitest — 80 tests incl. real Ghostscript-WASM + Tesseract runs
+npm run privacy:check # static gate: no external endpoints in dist/
+npx playwright test # runtime privacy gate (needs a one-time browser install)
 npm run lint
 ```
 

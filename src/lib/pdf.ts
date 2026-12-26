@@ -26,9 +26,23 @@ export async function loadPdf(bytes: Uint8Array, options: LoadOptions = {}): Pro
       ...(password !== undefined ? { password } : {}),
       updateMetadata: false,
     });
+  const checked = async (promise: Promise<PDFDocument>): Promise<PDFDocument> => {
+    const doc = await promise;
+    if (doc.getPageCount() === 0) {
+      // pdf-lib's tolerant parser can "recover" a severely truncated
+      // file into a 0-page zombie. No real producer emits those —
+      // treat as damaged rather than letting tools emit empty PDFs.
+      throw new FileBoundError(
+        'INVALID_PDF',
+        'That file doesn’t contain any readable pages — it is probably damaged or truncated.',
+      );
+    }
+    return doc;
+  };
   try {
-    return await attempt(options.password);
+    return await checked(attempt(options.password));
   } catch (err) {
+    if (err instanceof FileBoundError) throw err;
     const message = err instanceof Error ? err.message : String(err);
     // Owner-password-only files have an EMPTY user password: every real
     // reader opens them without asking. @cantoo's loader does not try
@@ -37,8 +51,9 @@ export async function loadPdf(bytes: Uint8Array, options: LoadOptions = {}): Pro
     // explicit password.
     if (options.password === undefined && isPasswordErrorMessage(message)) {
       try {
-        return await attempt('');
-      } catch {
+        return await checked(attempt(''));
+      } catch (retryErr) {
+        if (retryErr instanceof FileBoundError) throw retryErr;
         // genuinely needs a password — reported below
       }
     }
@@ -57,6 +72,12 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
   const byteSize = size ?? bytes.byteLength;
   try {
     const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    if (doc.getPageCount() === 0) {
+      throw new FileBoundError(
+        'INVALID_PDF',
+        'That file doesn’t contain any readable pages — it is probably damaged or truncated.',
+      );
+    }
     return {
       pageCount: doc.getPageCount(),
       isEncrypted: doc.isEncrypted,
@@ -71,17 +92,24 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
     // Retry with the empty user password: owner-only-protected files
     // open freely in every reader (incl. PDF.js), so they must report
     // needsPassword=false with a real page count — but isEncrypted=true.
+    let doc: PDFDocument;
     try {
-      const doc = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
-      return {
-        pageCount: doc.getPageCount(),
-        isEncrypted: true,
-        needsPassword: false,
-        size: byteSize,
-      };
+      doc = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
     } catch {
       return { pageCount: null, isEncrypted: true, needsPassword: true, size: byteSize };
     }
+    if (doc.getPageCount() === 0) {
+      throw new FileBoundError(
+        'INVALID_PDF',
+        'That file doesn’t contain any readable pages — it is probably damaged or truncated.',
+      );
+    }
+    return {
+      pageCount: doc.getPageCount(),
+      isEncrypted: true,
+      needsPassword: false,
+      size: byteSize,
+    };
   }
 }
 

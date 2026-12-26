@@ -262,7 +262,7 @@ export default function OrganizeTool() {
 
       {entry && (
         <section className={panelClass} aria-label="Page arrangement">
-          <ul className="space-y-2.5">
+          <div className="space-y-2.5">
             <EntryRow
               entry={entry}
               onRemove={() => {
@@ -273,7 +273,7 @@ export default function OrganizeTool() {
               }}
               onUnlock={onUnlock}
             />
-          </ul>
+          </div>
 
           {ready && (
             <>
@@ -361,6 +361,24 @@ export default function OrganizeTool() {
                               ⟳ {norm(tile.delta)}°
                             </span>
                           )}
+                          <button
+                            type="button"
+                            className={btnSmall}
+                            aria-label={`Move page ${tile.sourceIndex + 1} earlier`}
+                            disabled={busy || pos === 0}
+                            onClick={() => moveTile(pos, pos - 1)}
+                          >
+                            ←
+                          </button>
+                          <button
+                            type="button"
+                            className={btnSmall}
+                            aria-label={`Move page ${tile.sourceIndex + 1} later`}
+                            disabled={busy || pos === tiles.length - 1}
+                            onClick={() => moveTile(pos, pos + 1)}
+                          >
+                            →
+                          </button>
                           <button
                             type="button"
                             className={btnSmall}

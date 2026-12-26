@@ -86,7 +86,9 @@ export default function WatermarkTool() {
   const [error, setError] = useState<unknown>(null);
   const [result, setResult] = useState<Uint8Array | null>(null);
   const resultUrl = useObjectUrl(result);
-  const imageUrl = useObjectUrl(imageBytes, 'image/png');
+  const imageMime =
+    imageBytes && sniffImageFormat(imageBytes) === 'jpeg' ? 'image/jpeg' : 'image/png';
+  const imageUrl = useObjectUrl(imageBytes, imageMime);
 
   const reset = () => {
     setResult(null);
@@ -207,7 +209,7 @@ export default function WatermarkTool() {
 
       {entry && (
         <section className={panelClass} aria-label="Watermark options">
-          <ul className="space-y-2.5">
+          <div className="space-y-2.5">
             <EntryRow
               entry={entry}
               onRemove={() => {
@@ -215,7 +217,7 @@ export default function WatermarkTool() {
                 reset();
               }}
             />
-          </ul>
+          </div>
 
           {entry.error && (
             <div className="mt-4">

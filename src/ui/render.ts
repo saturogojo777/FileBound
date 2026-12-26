@@ -19,14 +19,14 @@ interface RenderResult {
 async function renderPage(
   bytes: Uint8Array,
   pageNumber: number,
-  scaleFor: (baseWidth: number) => number,
+  scaleFor: (baseWidthPt: number, baseHeightPt: number) => number,
   password?: string,
 ): Promise<RenderResult> {
   ensurePdfJsWorker();
   const doc = await loadPdfJsDocument(bytes, password ? { password } : {});
   const page = await doc.getPage(pageNumber);
   const base = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: scaleFor(base.width) });
+  const viewport = page.getViewport({ scale: scaleFor(base.width, base.height) });
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
@@ -56,7 +56,10 @@ export async function renderPageThumbnail(
   return canvas.toDataURL('image/jpeg', 0.82);
 }
 
-/** Full-resolution page image for OCR (300 dpi JPEG by default). */
+/** Longest edge (px) we’ll ever rasterise for OCR — caps canvas memory on huge pages (A0 posters etc.). */
+const OCR_MAX_EDGE_PX = 5500;
+
+/** Full-resolution page image for OCR (300 dpi JPEG by default, edge-capped). */
 export async function renderPageForOcr(
   bytes: Uint8Array,
   pageNumber: number,
@@ -66,7 +69,11 @@ export async function renderPageForOcr(
   const { canvas, pageWidthPt, pageHeightPt } = await renderPage(
     bytes,
     pageNumber,
-    () => dpi / 72,
+    (baseWidthPt, baseHeightPt) => {
+      const atDpi = dpi / 72;
+      const longestPt = Math.max(baseWidthPt, baseHeightPt, 1);
+      return Math.min(atDpi, OCR_MAX_EDGE_PX / longestPt);
+    },
     options.password,
   );
   const blob = await new Promise<Blob | null>((resolve) =>

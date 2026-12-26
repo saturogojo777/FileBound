@@ -189,9 +189,9 @@ export default function OcrTool() {
 
       {entry && (
         <section className={panelClass} aria-label="OCR options">
-          <ul className="space-y-2.5">
+          <div className="space-y-2.5">
             <EntryRow entry={entry} onRemove={remove} onUnlock={onUnlock} />
-          </ul>
+          </div>
 
           {entry.error && (
             <div className="mt-4">

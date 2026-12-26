@@ -164,7 +164,7 @@ export default function ProtectTool() {
           className={panelClass}
           aria-label={mode === 'protect' ? 'Protection options' : 'Unlock options'}
         >
-          <ul className="space-y-2.5">
+          <div className="space-y-2.5">
             <EntryRow
               entry={entry}
               onRemove={() => {
@@ -172,7 +172,7 @@ export default function ProtectTool() {
                 reset();
               }}
             />
-          </ul>
+          </div>
 
           {entry.error && (
             <div className="mt-4">

@@ -21,7 +21,8 @@
     "predev": "npm run prepare:assets",
     "prebuild": "npm run prepare:assets",
     "test:with-spikes": "vitest run src/tests && node spike1.mjs && node spike2.mjs && node spike3.mjs",
-    "prepare:assets": "node scripts/prepare-assets.mjs"
+    "prepare:assets": "node scripts/prepare-assets.mjs",
+    "privacy:check": "node scripts/privacy-check.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^5.0.7",
@@ -46,6 +47,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^10.17.0",
     "eslint-plugin-astro": "^3.2.3",
+    "playwright": "^1.66.1",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
