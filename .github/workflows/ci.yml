@@ -7,6 +7,10 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Placeholder origin so canonical/sitemap generation is exercised in
+    # CI artifacts (never deployed). Production sets its real origin.
+    env:
+      ASTRO_SITE: https://filebound.pages.dev
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +32,8 @@ jobs:
   # asserts nothing leaves the device. Also proves engines stay lazy.
   e2e:
     runs-on: ubuntu-latest
+    env:
+      ASTRO_SITE: https://filebound.pages.dev
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

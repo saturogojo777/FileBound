@@ -58,6 +58,7 @@ const ALLOWED_URL_PREFIXES = [
   ['https://emscripten.org/docs/', 'Emscripten glue error-message text'],
   ['https://stuk.github.io/jszip/', 'JSZip documentation comment'],
   ['https://mozilla.github.io/pdf.js/', 'pdf.js documentation links in comments'],
+  ['https://schema.org', 'JSON-LD @context identifier (never fetched)'],
   ['https://github.com/zloirock/core-js', 'core-js (pdf.js dep) comment references'],
   ['https://github.com/emscripten-core/', 'Emscripten issue references in glue comments'],
   ['https://github.com/Hopding/pdf-lib', 'pdf-lib author credit in comments'],
@@ -82,6 +83,13 @@ const ALLOWED_EXACT_URLS = new Set([
   'https://github.com/shin9625/localpdf',
   'https://github.com/meerrahil167-creator/my-type-pdf',
 ]);
+
+// The deployment's own origin (canonical/OG/sitemap URLs) is first-party
+// by definition; CI builds with the placeholder origin below.
+const FIRST_PARTY_ORIGINS = [
+  'https://filebound.pages.dev',
+  ...(process.env.ASTRO_SITE ? [process.env.ASTRO_SITE.replace(/\/$/, '')] : []),
+];
 
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
@@ -110,6 +118,9 @@ for (const file of walk(dist)) {
     }
     const rule =
       ALLOWED_URL_PREFIXES.find(([prefix]) => url.startsWith(prefix)) ??
+      (FIRST_PARTY_ORIGINS.some((origin) => url === origin || url.startsWith(`${origin}/`))
+        ? ['<first-party>', 'deployment origin (canonical/OG/sitemap)']
+        : undefined) ??
       (ALLOWED_EXACT_URLS.has(url) ? ['<exact>', 'pdf.js URL-parser test constant'] : undefined);
     if (rule) {
       allowedHits.set(rule[0], (allowedHits.get(rule[0]) ?? 0) + 1);

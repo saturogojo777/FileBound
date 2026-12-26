@@ -9,7 +9,11 @@ interface Props {
 const { tool } = Astro.props;
 ---
 
-<Layout title={`${tool.name} — FileBound`} description={tool.metaDescription}>
+<Layout
+  title={`${tool.name} — FileBound`}
+  description={tool.metaDescription}
+  ogImage={`/og/${tool.slug}.png`}
+>
   <article class="animate-fade-in-up pt-10 pb-4 sm:pt-14">
     <a
       href="/"

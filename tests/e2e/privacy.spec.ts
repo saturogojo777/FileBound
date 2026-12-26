@@ -151,4 +151,21 @@ test.describe('privacy gate: nothing leaves the device', () => {
     expect(heavy, 'Tesseract assets must be lazy').toEqual([]);
     assertPrivate(seen, base, 'ocr-lazy');
   });
+
+  test('works offline after first load via the service-worker shell', async ({ page, context }) => {
+    await page.goto('/merge/');
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+    // Wait until the service worker actually controls this page.
+    await page.waitForFunction(() => navigator.serviceWorker?.controller !== null, null, {
+      timeout: 20_000,
+    });
+    await context.setOffline(true);
+    try {
+      await page.reload();
+      // Shell + island JS come from the SW cache — the tool still works.
+      await expect(page.getByText('Drop PDFs to merge')).toBeVisible({ timeout: 20_000 });
+    } finally {
+      await context.setOffline(false);
+    }
+  });
 });

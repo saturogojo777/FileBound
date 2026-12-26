@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
+import sitemap from '@astrojs/sitemap';
 
 // Tailwind CSS v4 is wired through PostCSS (postcss.config.mjs) rather than
 // the Vite plugin: Astro 6.4's bundled Vite (rolldown-based) is incompatible
@@ -14,7 +15,9 @@ const site = process.env.ASTRO_SITE || undefined;
 
 export default defineConfig({
   ...(site ? { site } : {}),
-  integrations: [react()],
+  // Sitemap only when a deployment origin is configured (ASTRO_SITE):
+  // absolute loc URLs are meaningless with a placeholder/localhost site.
+  integrations: [react(), ...(site ? [sitemap()] : [])],
   // Bind 0.0.0.0 so the dev/preview server is reachable behind proxies
   // (e.g. sandboxed live previews), not only via localhost.
   server: { host: true, port: 4321 },

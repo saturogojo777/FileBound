@@ -670,3 +670,31 @@ toolchain) is likewise queued for Phase 4.
   handed to the owner with the Phase 4 report, (c) Phase 5 live-URL smoke.
 - **i18n readiness:** v1 ships English; strings live in the tool components
   (noted honestly — full string centralisation deferred to post-v1 if pursued).
+
+### Phase 5 completion record (launch prep) — 26 December 2026
+
+Code-side launch prep is complete; the deploy itself is a five-minute dashboard
+step on the owner's Cloudflare account (exact settings in README → Deploy), since
+the build sandbox has no Cloudflare access and must not hold credentials.
+
+- **SEO/social meta:** Layout emits canonical, Open Graph, Twitter cards, theme
+  colour, robots control, and JSON-LD WebSite data for every page; each tool gets
+  its own OG image. Absolute URLs come from `ASTRO_SITE` at deploy time; local
+  builds degrade to relative URLs gracefully.
+- **OG art:** `scripts/gen-og.mjs` renders `public/og/default.png` + 8 per-tool
+  1200×630 images in the paper theme (Fraunces/Inter, tilted sheet card, teal seal)
+  with @napi-rs/canvas — visually verified.
+- **Sitemap/robots:** `@astrojs/sitemap` gated on `ASTRO_SITE`; `robots.txt` is a
+  build-time endpoint adding the Sitemap line only when a site origin exists.
+  CI builds with a placeholder origin so both paths are exercised per push.
+- **Offline:** e2e gained a service-worker test (load Merge, go offline, reload —
+  tool still works), executed in CI against the production build.
+- **Done criteria status:** production build on the approved host = pending the
+  owner's Cloudflare Pages git connection (instructions in README, verified
+  settings: build `npm run build`, output `dist`, `.nvmrc` pins Node 22,
+  `ASTRO_SITE=https://<domain>`); privacy suite against the live URL =
+  `PLAYWRIGHT_BASE_URL=… npx playwright test` (same suite, one env var);
+  offline after first load = proven in CI; 8-tool live smoke = owner's
+  click-through on the deployed URL (checklist in the Phase 5 report).
+- **Licence:** executed in Phase 2 (AGPL-3.0 repo licence, THIRD_PARTY_NOTICES
+  including the Ghostscript-WASM AGPL note + tessdata attribution).
