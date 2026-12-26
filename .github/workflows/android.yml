@@ -62,6 +62,9 @@ jobs:
       - name: Sync web assets into the Android project
         run: npx cap sync android
 
+      - name: Point APK start page at the app (/app)
+        run: node scripts/prepare-android.mjs
+
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
