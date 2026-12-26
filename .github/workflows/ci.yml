@@ -1,8 +1,20 @@
 name: CI
 
 on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
   push:
+    paths-ignore:
+      - '**.md'
+      - 'design/**'
   pull_request:
+
+# Cancel superseded runs on the same ref — when several pushes land in
+# a row, only the newest run matters; the rest are pure minute spend.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -41,7 +53,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright chromium (cached)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
       - run: npm run build
       - run: npx playwright test
 
@@ -50,6 +69,9 @@ jobs:
   # itself is not committed yet); this job proves it builds on current
   # Node 22 so the upgrade is a one-command follow-up.
   astro7-smoke:
+    # Weekly + manual only: proving the upgrade path on every push costs
+    # a full extra `npm install astro@latest` + build each time.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

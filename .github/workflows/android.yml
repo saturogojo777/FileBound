@@ -3,9 +3,9 @@ name: Android APK
 # Builds the Capacitor-wrapped FileBound app (the fully bundled Astro
 # site in dist/, loaded locally by the WebView — no server contact).
 #
-# Pushes to the app branch build/upload a workflow artifact. A manual
-# workflow_dispatch run additionally cuts a GitHub Release with the APK
-# attached (direct download link), e.g.:
+# Manual runs only (workflow_dispatch): building an artifact on every
+# push burned Actions minutes without adding signal — the release run
+# builds and publishes the APK in one go, e.g.:
 #   gh workflow run android.yml --ref arena/8b3dda08-filebound -f tag=app-v1.0.0
 
 on:
@@ -16,14 +16,6 @@ on:
         required: true
         default: 'app-v1.0.0'
         type: string
-  push:
-    branches: [arena/8b3dda08-filebound]
-    paths:
-      - 'android/**'
-      - 'capacitor.config.ts'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/android.yml'
 
 permissions:
   contents: read
@@ -75,6 +67,7 @@ jobs:
           name: FileBound-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 7
 
   release:
     if: github.event_name == 'workflow_dispatch'
