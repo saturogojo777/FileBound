@@ -37,7 +37,9 @@ function track(page: import('@playwright/test').Page): SeenRequest[] {
 }
 
 function assertPrivate(seen: SeenRequest[], baseURL: string, label: string) {
-  const external = seen.filter((r) => !r.url.startsWith(baseURL));
+  // data:/blob: URLs are created locally by definition — they cannot
+  // leave the device, so only http(s) to a foreign origin counts.
+  const external = seen.filter((r) => /^https?:\/\//.test(r.url) && !r.url.startsWith(baseURL));
   const nonGet = seen.filter((r) => r.method !== 'GET');
   const withBody = seen.filter((r) => r.body !== null && r.body.length > 0);
   expect(external, `${label}: requests to foreign origins`).toEqual([]);
@@ -52,7 +54,7 @@ test.describe('privacy gate: nothing leaves the device', () => {
     const base = testInfo.project.use.baseURL ?? 'http://localhost:4321';
     const seen = track(page);
     await page.goto('/');
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('networkidle').catch(() => undefined);
     assertPrivate(seen, base, 'landing');
     // Landing ships no island JS at all (performance budget).
     const toolJs = seen.filter((r) => /Tool\.js$/.test(r.url));

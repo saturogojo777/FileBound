@@ -9,7 +9,8 @@ export default defineConfig({
   testDir: './tests/e2e',
   timeout: 120_000,
   workers: 1,
-  reporter: [['list']],
+  // GitHub reporter surfaces failures as workflow annotations (CI).
+  reporter: process.env.CI ? [['github'], ['list']] : [['list']],
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:4321',
   },
