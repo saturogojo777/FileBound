@@ -2,12 +2,20 @@ name: Android APK
 
 # Builds the Capacitor-wrapped FileBound app (the fully bundled Astro
 # site in dist/, loaded locally by the WebView — no server contact).
-# Trigger manually, or automatically when the Android shell or the web
-# build inputs change on the app branch. The debug APK is uploaded as a
-# workflow artifact; releases are cut from it with `gh release`.
+#
+# Pushes to the app branch build/upload a workflow artifact. A manual
+# workflow_dispatch run additionally cuts a GitHub Release with the APK
+# attached (direct download link), e.g.:
+#   gh workflow run android.yml --ref arena/8b3dda08-filebound -f tag=app-v1.0.0
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create (e.g. app-v1.0.0)'
+        required: true
+        default: 'app-v1.0.0'
+        type: string
   push:
     branches: [arena/8b3dda08-filebound]
     paths:
@@ -64,3 +72,48 @@ jobs:
           name: FileBound-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: FileBound-apk
+
+      - name: Rename APK
+        run: mv app-debug.apk FileBound.apk
+
+      - name: Create GitHub Release with APK asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: FileBound Android ${{ inputs.tag }}
+          body: |
+            ## FileBound Android App
+
+            The complete FileBound toolkit as a native Android app — all
+            eight PDF tools (Compress, Merge, Split, Images to PDF,
+            Watermark, Protect, Rotate & Reorder, OCR) working fully
+            offline. Processing happens 100% on your device; no file is
+            ever uploaded.
+
+            ### Install
+            1. Download `FileBound.apk` below on your phone.
+            2. Open it — Android will ask to allow installs from this
+               source (this build is debug-signed for sideloading;
+               that prompt is expected).
+            3. Tap Install. The teal FileBound icon lands on your home
+               screen.
+
+            ### Notes
+            - This repository is private, so this download link needs a
+              GitHub login with repo access.
+            - A signed release build (Play Store ready) can be cut from
+              the same `android/` project later.
+          files: FileBound.apk
