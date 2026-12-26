@@ -9,18 +9,22 @@ Licensed under **AGPL-3.0**. See `PLAN.md` for the full build plan and
 
 ## Status
 
-Phase 1 (project setup + design system + shell pages) is in progress, following `PLAN.md`.
-Tools arrive one at a time in Phase 3. No PDF processing happens yet in this phase.
+- **Phase 1 — complete.** Project setup, paper/desk design system, shell pages.
+- **Phase 2 — complete.** Core PDF library (`src/lib/`) plus the three verification
+  spikes: AES-256 encryption that opens in independent readers (PDF.js, Ghostscript),
+  Ghostscript-WASM compression in Node + browser Worker, and fully self-hosted
+  Tesseract.js OCR (no CDN). 71 tests pass, including real-engine runs.
+- **Phase 3 — next, pending go-ahead.** The eight tool UIs on the shell pages.
 
 ## Develop
 
 ```bash
 npm install
-npm run dev       # dev server on http://localhost:4321
+npm run dev       # dev server on http://localhost:4321 (OCR assets prepared automatically)
 npm run build     # static production build into dist/
 npm run preview   # preview the production build
 npm run typecheck # astro check
-npm test          # vitest (design tokens, PWA shell, tool index)
+npm test          # vitest — 71 tests incl. real Ghostscript-WASM + Tesseract runs
 npm run lint
 ```
 
