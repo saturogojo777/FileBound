@@ -648,7 +648,9 @@ toolchain) is likewise queued for Phase 4.
   bodies, engines lazy (no GS wasm / tessdata on page load). Runs in CI against the
   production build; the same suite is the Phase 5 pre-launch check on the live URL.
   (Local sandbox has no browser and its egress allowlist blocks the Playwright CDN,
-  so the runtime half executes in CI — first run diarised at push.)
+  so the runtime half executes in CI. First executed 26 Dec 2026: 12/12 green in
+  Chromium against the production build — every tool intaked real fixtures with
+  zero foreign requests, zero non-GETs, zero bodies; engines proven lazy.)
 - **Corpus:** empty/png-renamed/text-renamed/header-only files, deep-truncated PDFs.
   Found + fixed: pdf-lib "recovers" severely truncated files into 0-page zombie
   documents; `loadPdf`/`probePdf` now reject page-less parses as damaged. Also:
@@ -661,7 +663,7 @@ toolchain) is likewise queued for Phase 4.
 - **Astro 7:** attempted — 7.5.3 hard-gates Node < 22.23.4 at runtime (sandbox:
   22.22.3), so the upgrade is not committed; a CI `astro7-smoke` job installs
   latest Astro 7 + React plugin and builds on every push, keeping the upgrade a
-  one-command follow-up on any current Node. The 7 audit advisories remain
+  one-command follow-up on any current Node. Verified green 26 Dec 2026. The 7 audit advisories remain
   build-toolchain-only (production output is static, zero-JS landing).
 - **Browser matrix:** no browser exists in the build sandbox; the matrix is
   covered by (a) CI Chromium privacy suite, (b) a human click-through checklist
