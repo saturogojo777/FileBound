@@ -159,6 +159,12 @@ test.describe('privacy gate: nothing leaves the device', () => {
     await page.waitForFunction(() => navigator.serviceWorker?.controller !== null, null, {
       timeout: 20_000,
     });
+    // The very first navigation predates the service worker, so it isn't
+    // in the runtime cache yet. One online reload (intercepted + cached
+    // by the SW) is what any real user gets before going offline.
+    await page.reload();
+    await page.waitForLoadState('networkidle').catch(() => undefined);
+    await expect(page.getByText('Drop PDFs to merge')).toBeVisible({ timeout: 20_000 });
     await context.setOffline(true);
     try {
       await page.reload();
