@@ -75,3 +75,18 @@ pipeline to build, because there is nothing to deploy but static files. Steps:
 5. Deploy. Then run `npx playwright test` against the live URL
    (`PLAYWRIGHT_BASE_URL=https://<your-domain> npx playwright test`) as the
    pre-launch privacy + offline check.
+
+## Android app (APK)
+
+The web app at `/app` is also packaged as a native Android app
+(Capacitor shell in `android/`, loading the fully bundled offline build —
+no server is contacted at runtime). GitHub Actions builds it on
+`arena/8b3dda08-filebound` changes (`.github/workflows/android.yml`).
+
+Latest APK: https://github.com/saturogojo777/FileBound/releases/download/app-v1.0.0/FileBound.apk
+
+It is a debug-signed build, so Android will ask you to allow installs
+from this source the first time — that is expected for sideloaded APKs.
+A signed release build (for Play Store) can be cut later from the same
+project. The repository is currently private, so the download link
+requires a GitHub login with repo access.

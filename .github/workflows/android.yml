@@ -1,0 +1,66 @@
+name: Android APK
+
+# Builds the Capacitor-wrapped FileBound app (the fully bundled Astro
+# site in dist/, loaded locally by the WebView — no server contact).
+# Trigger manually, or automatically when the Android shell or the web
+# build inputs change on the app branch. The debug APK is uploaded as a
+# workflow artifact; releases are cut from it with `gh release`.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/8b3dda08-filebound]
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app (dist/)
+        run: npm run build
+
+      - name: Set up Java 21 (Capacitor 7 requirement)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK 35
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+
+      - name: Sync web assets into the Android project
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FileBound-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

@@ -28,6 +28,8 @@
     "@astrojs/react": "^5.0.7",
     "@astrojs/sitemap": "^3.7.8",
     "@cantoo/pdf-lib": "^2.11.1",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "@fontsource-variable/fraunces": "^6.0.0",
     "@fontsource-variable/inter": "^6.0.0",
     "@jspawn/ghostscript-wasm": "^0.0.2",
@@ -41,6 +43,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@capacitor/cli": "^7.6.11",
     "@napi-rs/canvas": "^1.2.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
