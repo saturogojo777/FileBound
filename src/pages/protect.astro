@@ -1,8 +1,11 @@
 ---
 import ToolShell from '../components/ToolShell.astro';
 import { tools } from '../data/tools';
+import ProtectTool from '../components/tools/ProtectTool';
 
 const tool = tools.find((t) => t.slug === 'protect')!;
 ---
 
-<ToolShell tool={tool} />
+<ToolShell tool={tool}>
+  <ProtectTool client:visible />
+</ToolShell>

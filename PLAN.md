@@ -619,3 +619,20 @@ Until then: no code.
 
 Phase 1 approved to start. One phase at a time; each phase tested and
 committed with proof before moving on.
+
+### Phase 3 completion record — 26 December 2026
+
+All eight tools shipped as React islands on the Phase 1 shell pages:
+Merge (thumbnails, drag + arrows, sort-by-name), Split (ranges /
+every-page / extract, ZIP output), Rotate & Reorder (lazy thumbnail
+grid, drag, multi-select rotate/delete/extract), Images to PDF
+(PNG/JPEG native, WebP/GIF transcoded via Canvas, per-image rotate),
+Watermark (text/image, live page-1 preview, Canvas-PNG fallback),
+Protect & Unlock (AES-256, permission toggles, show/hide passwords),
+Compress (Ghostscript worker, batch + ZIP, didn't-shrink rule), OCR
+(300-DPI render, progress + cancel, text-layer detection, searchable
+PDF + .txt). Core-library outputs were already cross-verified in
+Phase 2 (PDF.js + Ghostscript second readers). In-browser click-through
+verification is diarised into Phase 4 (no browser in the build sandbox);
+the Astro 7 upgrade (fixes the 7 audit advisories in the build
+toolchain) is likewise queued for Phase 4.

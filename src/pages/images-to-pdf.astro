@@ -1,8 +1,11 @@
 ---
 import ToolShell from '../components/ToolShell.astro';
 import { tools } from '../data/tools';
+import ImagesTool from '../components/tools/ImagesTool';
 
 const tool = tools.find((t) => t.slug === 'images-to-pdf')!;
 ---
 
-<ToolShell tool={tool} />
+<ToolShell tool={tool}>
+  <ImagesTool client:visible />
+</ToolShell>

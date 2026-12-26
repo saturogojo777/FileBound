@@ -41,6 +41,16 @@ export function setPdfJsWorkerSrc(workerSrc: string): void {
   (pdfjsLib as any).GlobalWorkerOptions.workerSrc = workerSrc;
 }
 
+// Self-hosted standard-font directory URL (browser). Without it pdf.js
+// falls back to a substitute font for the 14 non-embedded PDF fonts,
+// which skews rendering metrics; with it, rendering is faithful and
+// fully offline. Assets are copied by scripts/prepare-assets.mjs.
+let standardFontDataUrl: string | undefined;
+
+export function setPdfJsStandardFontDataUrl(url: string): void {
+  standardFontDataUrl = url;
+}
+
 /** Load with PDF.js. Bytes are sliced so pdf.js/its worker can never detach the caller's copy. */
 export function loadPdfJsDocument(
   data: Uint8Array,
@@ -56,6 +66,7 @@ export function loadPdfJsDocument(
     data: copy,
     useSystemFonts: true,
     isEvalSupported: false,
+    ...(standardFontDataUrl ? { standardFontDataUrl } : {}),
     ...(options.password !== undefined ? { password: options.password } : {}),
   }).promise as Promise<PdfJsDocumentLike>;
   if (!isUncached) docCache.set(data.buffer as ArrayBuffer, promise);

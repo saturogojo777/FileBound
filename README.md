@@ -14,7 +14,9 @@ Licensed under **AGPL-3.0**. See `PLAN.md` for the full build plan and
   spikes: AES-256 encryption that opens in independent readers (PDF.js, Ghostscript),
   Ghostscript-WASM compression in Node + browser Worker, and fully self-hosted
   Tesseract.js OCR (no CDN). 71 tests pass, including real-engine runs.
-- **Phase 3 — next, pending go-ahead.** The eight tool UIs on the shell pages.
+- **Phase 3 — complete.** All eight tool UIs are built and wired to the core library
+  (drag-and-drop intake, password flows, thumbnails, worker-based compression/OCR).
+  Remaining: in-browser smoke pass (Phase 4 hardening) and the Astro 7 upgrade.
 
 ## Develop
 

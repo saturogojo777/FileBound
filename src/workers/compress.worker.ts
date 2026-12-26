@@ -36,7 +36,9 @@ self.onmessage = async (event: MessageEvent<CompressRequest>) => {
         printErr: () => {},
       }),
     );
-    const buffer = out.buffer as ArrayBuffer;
+    // slice(0): never transfer the engine's backing buffer directly —
+    // `out` may be a view with a byteOffset into a larger HEAP buffer.
+    const buffer = out.slice(0).buffer as ArrayBuffer;
     (self as unknown as Worker).postMessage({ id, result: buffer } satisfies CompressResponse, [
       buffer,
     ]);

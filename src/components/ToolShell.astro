@@ -1,6 +1,5 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import DropZone from './DropZone.astro';
 import type { ToolDef } from '../data/tools';
 
 interface Props {
@@ -29,18 +28,15 @@ const { tool } = Astro.props;
       {tool.description}
     </p>
 
-    <div class="mt-10">
-      <DropZone
-        label={`Drop a file to ${tool.name.toLowerCase()}`}
-        description="This tool page is a design shell — file handling arrives with the tool build."
-        acceptLabel={tool.slug === 'images-to-pdf' ? 'Images' : 'PDF file'}
-      />
-      <p class="mt-4 inline-flex items-center gap-2 rounded-full border border-success/40 bg-success/10 px-3 py-1.5 text-xs font-semibold text-success">
-        <span aria-hidden="true">🔒</span> Processed on your device. Nothing uploads.
-        <span class="font-medium text-ink/55">(Opens in Phase 3)</span>
+    <div class="mt-6">
+      <p class="inline-flex items-center gap-2 rounded-full border border-success/40 bg-success/10 px-3 py-1.5 text-xs font-semibold text-success">
+        <span aria-hidden="true">🔒</span> Processed on your device. Nothing uploads — there is no
+        server.
       </p>
     </div>
 
-    <slot />
+    <div class="mt-8">
+      <slot />
+    </div>
   </article>
 </Layout>

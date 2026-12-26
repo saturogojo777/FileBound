@@ -11,3 +11,6 @@ coverage/
 # (eng.traineddata.gz is committed; the rest is copied from node_modules)
 public/tesseract/worker.min.js
 public/tesseract/core/
+
+# PDF.js standard fonts copied by scripts/prepare-assets.mjs
+public/pdfjs/

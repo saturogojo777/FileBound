@@ -17,10 +17,11 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare:tesseract": "node scripts/prepare-tesseract.mjs",
-    "predev": "npm run prepare:tesseract",
-    "prebuild": "npm run prepare:tesseract",
-    "test:with-spikes": "vitest run src/tests && node spike1.mjs && node spike2.mjs && node spike3.mjs"
+    "prepare:tesseract": "npm run prepare:assets",
+    "predev": "npm run prepare:assets",
+    "prebuild": "npm run prepare:assets",
+    "test:with-spikes": "vitest run src/tests && node spike1.mjs && node spike2.mjs && node spike3.mjs",
+    "prepare:assets": "node scripts/prepare-assets.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^5.0.7",
