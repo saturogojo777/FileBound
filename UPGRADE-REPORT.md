@@ -50,16 +50,16 @@ the mockup art.
 
 ## Verification
 
-| Gate | Result |
-| --- | --- |
-| format / lint / typecheck | clean, 0 errors |
-| unit tests | **85/85** (13 files) |
-| production build | 13 pages (incl. `/app`) |
-| privacy:check (static dist) | PASSED |
-| built CSS contains dark tokens | confirmed |
-| built JS contains Urdu strings | confirmed |
-| GitHub Actions CI (build + e2e) | green on push |
-| Android APK (Actions) | `app-v1.1.0` release, 28 MB |
+| Gate                            | Result                      |
+| ------------------------------- | --------------------------- |
+| format / lint / typecheck       | clean, 0 errors             |
+| unit tests                      | **85/85** (13 files)        |
+| production build                | 13 pages (incl. `/app`)     |
+| privacy:check (static dist)     | PASSED                      |
+| built CSS contains dark tokens  | confirmed                   |
+| built JS contains Urdu strings  | confirmed                   |
+| GitHub Actions CI (build + e2e) | green on push               |
+| Android APK (Actions)           | `app-v1.1.0` release, 28 MB |
 
 ## Release
 
