@@ -177,7 +177,15 @@ jobs:
           # ---------- emulator boot ----------
           T0=$(now)
           adb kill-server >/dev/null 2>&1 || true
-          timeout 180 avdmanager create avd -n "$AVD_NAME" -k "system-images;android-${API_LEVEL};default;x86_64" -d pixel_4 --force > "$EV/avd-create.log" 2>&1 || true
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | timeout 180 avdmanager create avd -n "$AVD_NAME" -k "system-images;android-${API_LEVEL};default;x86_64" -d pixel_4 --force > "$EV/avd-create.log" 2>&1 || true
+          if ! avdmanager list avd 2>/dev/null | grep -q "$AVD_NAME"; then
+            record "emulator-boot | BLOCKED | AVD creation failed (see avd-create.log in evidence)"
+            tail -n 100 "$EV/avd-create.log" > "$EV/emulator-tail.log" 2>/dev/null || true
+            { echo "# FileBound functional pilot — run $GITHUB_RUN_ID"; echo ""; cat functional-report.txt; } > "$EV/SUMMARY.md"
+            exit 0
+          fi
           nohup emulator -avd "$AVD_NAME" -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect -netdelay none -netspeed full > "$EV/emulator.log" 2>&1 &
           echo $! > emulator.pid
           timeout 120 adb wait-for-device >/dev/null 2>&1 || true
@@ -190,6 +198,7 @@ jobs:
           if [ "$BOOT_OK" != "1" ]; then
             record "emulator-boot | BLOCKED | API $API_LEVEL emulator did not finish booting in 300s (see emulator.log tail in evidence)"
             tail -n 100 "$EV/emulator.log" > "$EV/emulator-tail.log" 2>/dev/null || true
+            { echo "# FileBound functional pilot — run $GITHUB_RUN_ID"; echo ""; cat functional-report.txt; } > "$EV/SUMMARY.md"
             exit 0
           fi
           record "emulator-boot | PASS | API $API_LEVEL x86_64 booted in $(( $(now) - T0 ))s"
