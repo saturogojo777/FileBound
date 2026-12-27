@@ -1,0 +1,400 @@
+12-27 15:26:32.956     0     0 I init    : Encryption policy of /data/anr set to 06d8093695d09f35ddfae7578f87864c v2 modes 1/4 flags 0x2
+12-27 15:26:43.588   359   359 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-27 15:26:43.592   359   359 I AndroidRuntime: Using default boot image
+12-27 15:26:43.592   359   359 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:26:55.873   557   735 D WifiScanRequestProxy: Sending scan available broadcast: true
+12-27 15:26:55.873   557   735 I WifiScanRequestProxy: Scanning is enabled
+12-27 15:26:55.873   557   735 I WifiScanRequestProxy: Scanning for hidden networks is enabled
+12-27 15:26:56.403   856   856 V WebViewLibraryLoader: RelroFileCreator (64bit = true), package: com.android.webview library: libwebviewchromium.so
+12-27 15:26:56.452   856   856 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-27 15:26:56.727   799   917 I RoleControllerServiceImpl: Adding package as default/fallback role holder, package: org.chromium.webview_shell, role: android.app.role.BROWSER
+12-27 15:26:56.740   557   557 V StorageManagerService: Package org.chromium.webview_shell does not have legacy storage
+12-27 15:26:57.043   794   794 V WifiManager: registerScanResultsCallback: callback=com.android.systemui.statusbar.connectivity.NetworkControllerImpl$5@6936279, executor=androidx.mediarouter.media.MediaRoute2Provider$$ExternalSyntheticLambda0@757fbbe
+12-27 15:26:57.575   955  1102 D AdapterProperties: BT_PROPERTY_LOCAL_LE_FEATURES: update from BT controller mNumOfAdvertisementInstancesSupported = 16 mRpaOffloadSupported = false mNumOfOffloadedIrkSupported = 16 mNumOfOffloadedScanFilterSupported = 16 mOffloadedScanResultStorageBytes= 0 mIsActivityAndEnergyReporting = false mVersSupported = 262 mTotNumOfTrackableAdv = 16 mIsExtendedScanSupported = false mIsDebugLogSupported = false mIsLe2MPhySupported = true mIsLeCodedPhySupported = true mIsLeExtendedAdvertisingSupported = true mIsLePeriodicAdvertisingSupported = true mLeMaximumAdvertisingDataLength = 512 mDynamicAudioBufferSizeSupportedCodecsGroup1 = 0 mDynamicAudioBufferSizeSupportedCodecsGroup2 = 0 mIsLePeriodicAdvertisingSyncTransferSenderSupported = true mIsLeConnectedIsochronousStreamCentralSupported = false mIsLeIsochronousBroadcasterSupported = true mIsLePeriodicAdvertisingSyncTransferRecipientSupported = true
+12-27 15:26:58.525   557   735 D WifiScanRequestProxy: Sending scan available broadcast: true
+12-27 15:26:58.525   557   735 I WifiScanRequestProxy: Scanning is enabled
+12-27 15:26:58.525   557   735 I WifiScanRequestProxy: Scanning for hidden networks is enabled
+12-27 15:27:02.493  1031  1101 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{org.chromium.webview_shell/org.chromium.webview_shell.WebViewBrowserActivity}
+12-27 15:27:03.103  1031  1101 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{org.chromium.webview_shell/org.chromium.webview_shell.WebViewBrowserActivity}
+12-27 15:27:05.664   557   609 V BackupManagerService: [UserID:0] restoreAtInstall pkg=com.filebound.app token=1 restoreSet=0
+12-27 15:27:05.706  1387  1387 I MediaProvider: Invalidating LocalCallingIdentity cache for package com.filebound.app. Reason: package android.intent.action.PACKAGE_ADDED
+12-27 15:27:05.755   955   955 D MediaPlayerList: Name of package changed: com.filebound.app
+12-27 15:27:05.816   557  1589 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.filebound.app/.MainActivity} from uid 2000
+12-27 15:27:05.894   557  1593 D CoreBackPreview: Window{a1851bb u0 Splash Screen com.filebound.app}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@7561a31, mPriority=0}
+12-27 15:27:05.905   982   982 D CarrierSvcBindHelper: onPackageAdded: com.filebound.app
+12-27 15:27:06.165   557   609 I AppsFilter: interaction: PackageSetting{d981b2 com.filebound.app/10126} -> PackageSetting{3cca503 com.android.cellbroadcastreceiver.module/10119} BLOCKED
+12-27 15:27:06.485   982   982 D ImsResolver: maybeAddedImsService, packageName: com.filebound.app
+12-27 15:27:06.733  2027  2027 I m.filebound.app: Late-enabling -Xcheck:jni
+12-27 15:27:06.789  2027  2027 W m.filebound.app: Unexpected CPU variant for x86: x86_64.
+12-27 15:27:06.789  2027  2027 W m.filebound.app: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-27 15:27:06.831   557   587 I ActivityManager: Start proc 2027:com.filebound.app/u0a126 for next-top-activity {com.filebound.app/com.filebound.app.MainActivity}
+12-27 15:27:06.989  2027  2027 W ziparchive: Unable to open '/data/app/~~5RVPl8ZclJhu6Oucw6aV0A==/com.filebound.app-vEsHBuPEfxHkS9vXJXh8xQ==/base.dm': No such file or directory
+12-27 15:27:06.989  2027  2027 W ziparchive: Unable to open '/data/app/~~5RVPl8ZclJhu6Oucw6aV0A==/com.filebound.app-vEsHBuPEfxHkS9vXJXh8xQ==/base.dm': No such file or directory
+12-27 15:27:07.393  2027  2027 V GraphicsEnvironment: ANGLE Developer option for 'com.filebound.app' set to: 'default'
+12-27 15:27:07.394  2027  2027 V GraphicsEnvironment: ANGLE GameManagerService for com.filebound.app: false
+12-27 15:27:07.604  2027  2027 W m.filebound.app: Accessing hidden method Landroid/view/ViewGroup;->makeOptionalFitsSystemWindows()V (unsupported, reflection, allowed)
+12-27 15:27:07.673  2027  2027 W m.filebound.app: Accessing hidden method Landroid/os/Trace;->isTagEnabled(J)Z (unsupported, reflection, allowed)
+12-27 15:27:07.673  2027  2027 W m.filebound.app: Accessing hidden method Landroid/os/Trace;->traceBegin(JLjava/lang/String;)V (unsupported, reflection, allowed)
+12-27 15:27:07.673  2027  2027 W m.filebound.app: Accessing hidden method Landroid/os/Trace;->traceEnd(J)V (unsupported, reflection, allowed)
+12-27 15:27:07.673  2027  2027 W m.filebound.app: Accessing hidden method Landroid/os/Trace;->asyncTraceBegin(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+12-27 15:27:07.673  2027  2027 W m.filebound.app: Accessing hidden method Landroid/os/Trace;->asyncTraceEnd(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+12-27 15:27:07.699  2027  2155 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.filebound.app/app_webview/variations_seed_new"
+12-27 15:27:07.699  2027  2155 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.filebound.app/app_webview/variations_seed"
+12-27 15:27:07.750   557   587 I ActivityManager: Start proc 2159:com.android.webview:webview_service/u0a89 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-27 15:27:07.961   557   587 I ActivityManager: Start proc 2186:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.filebound.app/org.chromium.content.app.SandboxedProcessService0:0}
+12-27 15:27:08.071  2027  2195 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-27 15:27:08.165  2186  2186 I cr_WebViewApkApp: Launched version=101.0.4951.61 minSdkVersion=23 isBundle=false processName=com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-27 15:27:08.268   557   587 I ActivityManager: Start proc 2258:com.android.webview:webview_apk/u0a89 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-27 15:27:08.270  2027  2027 D Capacitor: Starting BridgeActivity
+12-27 15:27:08.297  2027  2027 D Capacitor: Registering plugin instance: CapacitorCookies
+12-27 15:27:08.319  2027  2027 D Capacitor: Registering plugin instance: WebView
+12-27 15:27:08.320  2027  2027 D Capacitor: Registering plugin instance: CapacitorHttp
+12-27 15:27:08.320  2027  2027 D Capacitor: Registering plugin instance: NavBar
+12-27 15:27:08.321  2027  2027 D Capacitor: Registering plugin instance: App
+12-27 15:27:08.325  2027  2027 D Capacitor: Registering plugin instance: Filesystem
+12-27 15:27:08.327  2027  2027 D Capacitor: Registering plugin instance: Share
+12-27 15:27:08.328  2027  2027 D Capacitor: Registering plugin instance: StatusBar
+12-27 15:27:08.332  2027  2027 V Capacitor/StatusBarPlugin: Notifying listeners for event statusBarOverlayChanged
+12-27 15:27:08.332  2027  2027 D Capacitor/StatusBarPlugin: No listeners found for event statusBarOverlayChanged
+12-27 15:27:08.333  2027  2027 V Capacitor/StatusBarPlugin: Notifying listeners for event statusBarOverlayChanged
+12-27 15:27:08.333  2027  2027 D Capacitor/StatusBarPlugin: No listeners found for event statusBarOverlayChanged
+12-27 15:27:08.354  2027  2027 W Capacitor: Unable to read file at path public/plugins
+12-27 15:27:08.357  2027  2027 D Capacitor: Loading app at https://localhost
+12-27 15:27:08.370  2027  2222 W m.filebound.app: Accessing hidden method Landroid/media/AudioManager;->getOutputLatency(I)I (unsupported, reflection, allowed)
+12-27 15:27:08.446  2027  2027 D Capacitor: App started
+12-27 15:27:08.477  2027  2027 D Capacitor/AppPlugin: Firing change: true
+12-27 15:27:08.477  2027  2027 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+12-27 15:27:08.477  2027  2027 D Capacitor/AppPlugin: No listeners found for event appStateChange
+12-27 15:27:08.478  2027  2027 D Capacitor: App resumed
+12-27 15:27:08.539   557  1588 D CoreBackPreview: Window{2fd5f1f u0 com.filebound.app/com.filebound.app.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@822ce3b, mPriority=0}
+12-27 15:27:08.628  2027  2195 D Capacitor: Handling local request: https://localhost/
+12-27 15:27:09.062  2258  2303 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-SystemWebView.apk-default-495156106:82)
+12-27 15:27:09.062  2258  2301 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-SystemWebView.apk-default-495156106:82)
+12-27 15:27:09.353   557   575 W ziparchive: Unable to open '/data/app/~~5RVPl8ZclJhu6Oucw6aV0A==/com.filebound.app-vEsHBuPEfxHkS9vXJXh8xQ==/base.dm': No such file or directory
+12-27 15:27:09.355   557   575 I ActivityTaskManager: Displayed com.filebound.app/.MainActivity: +3s535ms
+12-27 15:27:09.725  2258  2303 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-SystemWebView.apk-default-495156106:82)
+12-27 15:27:09.975  2361  2361 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:27:10.000  2027  2195 D Capacitor: Handling local request: https://localhost/app/index.html
+12-27 15:27:10.011  2361  2361 I AndroidRuntime: Using default boot image
+12-27 15:27:10.011  2361  2361 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:27:10.183   557  1589 D CoreBackPreview: Window{a1851bb u0 Splash Screen com.filebound.app EXITING}: Setting back callback null
+12-27 15:27:10.185   557   840 W InputManager-JNI: Input channel object 'a1851bb Splash Screen com.filebound.app (client)' was disposed without first being removed with the input manager!
+12-27 15:27:10.226  2027  2195 D Capacitor: Handling local request: https://localhost/_astro/Layout.CVln5p7Y.css
+12-27 15:27:10.235  2027  2195 D Capacitor: Handling local request: https://localhost/icon.svg
+12-27 15:27:10.561  2027  2195 D Capacitor: Handling local request: https://localhost/_astro/fraunces-latin-wght-normal.C_9eyBM5.woff2
+12-27 15:27:10.589  2027  2195 D Capacitor: Handling local request: https://localhost/_astro/inter-latin-wght-normal.CPo4TwZS.woff2
+12-27 15:27:10.654  2027  2195 D Capacitor: Handling local request: https://localhost/_astro/App.DWAcQoFs.js
+12-27 15:27:10.667  2027  2224 D Capacitor: Handling local request: https://localhost/_astro/client.CRcH24xP.js
+12-27 15:27:10.676  2361  2361 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:27:10.772  2027  2224 D Capacitor: Handling local request: https://localhost/_astro/back-guard.CrZJWQ0L.js
+12-27 15:27:10.772  2027  2224 D Capacitor: Handling local request: https://localhost/_astro/index.BF06b7nT.js
+12-27 15:27:10.773  2027  2224 D Capacitor: Handling local request: https://localhost/_astro/save.CMQXPdOr.js
+12-27 15:27:11.857  2361  2361 D AndroidRuntime: Shutting down VM
+12-27 15:27:13.613  2027  2027 E Capacitor/Console: File: https://localhost/_astro/save.CMQXPdOr.js - Line 1 - Msg: Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.
+12-27 15:27:13.617  2027  2195 D Capacitor: Handling local request: https://localhost/favicon.svg
+12-27 15:27:13.619  2027  2027 E Capacitor: JavaScript Error: {"type":"js.error","error":{"message":"Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.","url":"https://localhost/_astro/client.CRcH24xP.js","line":8,"col":32323,"errorObject":"{}"}}
+12-27 15:27:13.619  2027  2027 E Capacitor/Console: File: https://localhost/_astro/client.CRcH24xP.js - Line 8 - Msg: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.
+12-27 15:27:13.619  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976798, pluginId: Filesystem, methodName: readdir
+12-27 15:27:13.620  2027  2027 V Capacitor: callback: 120976798, pluginId: Filesystem, methodName: readdir, methodData: {"path":"FileBound","directory":"DOCUMENTS"}
+12-27 15:27:13.620  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976799, pluginId: StatusBar, methodName: setStyle
+12-27 15:27:13.621  2027  2027 V Capacitor: callback: 120976799, pluginId: StatusBar, methodName: setStyle, methodData: {"style":"DARK"}
+12-27 15:27:13.621  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976800, pluginId: StatusBar, methodName: setBackgroundColor
+12-27 15:27:13.621  2027  2027 V Capacitor: callback: 120976800, pluginId: StatusBar, methodName: setBackgroundColor, methodData: {"color":"#F3F1EC"}
+12-27 15:27:13.621  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976801, pluginId: NavBar, methodName: setNavigationBar
+12-27 15:27:13.622  2027  2027 V Capacitor: callback: 120976801, pluginId: NavBar, methodName: setNavigationBar, methodData: {"color":"#FBFAF6","dark":false}
+12-27 15:27:13.622  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976802, pluginId: App, methodName: addListener
+12-27 15:27:13.622  2027  2027 V Capacitor: callback: 120976802, pluginId: App, methodName: addListener, methodData: {"eventName":"backButton"}
+12-27 15:27:13.907  2027  2027 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+12-27 15:27:13.943  2027  2223 D Capacitor: Handling local request: https://localhost/sw.js
+12-27 15:27:13.968  2027  2027 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+12-27 15:27:13.968  2027  2027 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+12-27 15:27:14.274  2027  2224 D Capacitor: Handling local request: https://localhost/
+12-27 15:27:14.277  2027  2224 D Capacitor: Handling local request: https://localhost/apple-touch-icon.png
+12-27 15:27:14.281  2027  2211 D Capacitor: Handling local request: https://localhost/app/
+12-27 15:27:14.288  2027  2211 D Capacitor: Handling local request: https://localhost/icons/icon-192.png
+12-27 15:27:14.289  2027  2224 D Capacitor: Handling local request: https://localhost/icons/icon-512.png
+12-27 15:27:14.290  2027  2224 D Capacitor: Handling local request: https://localhost/privacy/
+12-27 15:27:14.298  2027  2500 D ProfileInstaller: Installing profile for com.filebound.app
+12-27 15:27:14.299  2027  2027 D Capacitor: Sending plugin error: {"save":false,"callbackId":"120976798","pluginId":"Filesystem","methodName":"readdir","success":false,"error":{"message":"'readdir' failed because file at '\/storage\/emulated\/0\/Documents\/FileBound\/' does not exist.","code":"OS-PLUG-FILE-0008"}}
+12-27 15:27:14.300  2027  2195 D Capacitor: Handling local request: https://localhost/about/
+12-27 15:27:14.300  2027  2224 D Capacitor: Handling local request: https://localhost/offline/
+12-27 15:27:14.302  2027  2224 D Capacitor: Handling local request: https://localhost/manifest.webmanifest
+12-27 15:27:14.307  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976803, pluginId: Filesystem, methodName: readdir
+12-27 15:27:14.307  2027  2027 V Capacitor: callback: 120976803, pluginId: Filesystem, methodName: readdir, methodData: {"path":"FileBound","directory":"EXTERNAL"}
+12-27 15:27:14.375  2027  2027 D Capacitor: Sending plugin error: {"save":false,"callbackId":"120976803","pluginId":"Filesystem","methodName":"readdir","success":false,"error":{"message":"'readdir' failed because file at '\/storage\/emulated\/0\/Android\/data\/com.filebound.app\/files\/FileBound\/' does not exist.","code":"OS-PLUG-FILE-0008"}}
+12-27 15:27:14.388  2027  2195 D Capacitor: Handling local request: https://localhost/favicon.svg
+12-27 15:27:14.389  2027  2195 D Capacitor: Handling local request: https://localhost/icon.svg
+12-27 15:27:14.816  2516  2516 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:27:14.819  2516  2516 I AndroidRuntime: Using default boot image
+12-27 15:27:14.819  2516  2516 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:27:14.922  2516  2516 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:27:16.183  2516  2516 D AndroidRuntime: Shutting down VM
+12-27 15:27:16.995   557   609 I AppsFilter: interaction: PackageSetting{d981b2 com.filebound.app/10126} -> PackageSetting{df37005 com.android.camera2/10095} BLOCKED
+12-27 15:27:16.995   557   609 I AppsFilter: interaction: PackageSetting{d981b2 com.filebound.app/10126} -> PackageSetting{5a6685a com.android.calendar/10093} BLOCKED
+12-27 15:27:16.995   557   609 I AppsFilter: interaction: PackageSetting{d981b2 com.filebound.app/10126} -> PackageSetting{b420a8b com.android.gallery3d/10099} BLOCKED
+12-27 15:27:16.995   557   609 I AppsFilter: interaction: PackageSetting{d981b2 com.filebound.app/10126} -> PackageSetting{cd70768 com.android.inputmethod.latin/10090} BLOCKED
+12-27 15:27:16.996   557   609 I AppsFilter: interaction: PackageSetting{d981b2 com.filebound.app/10126} -> PackageSetting{e400781 com.android.remoteprovisioner/10106} BLOCKED
+12-27 15:27:22.129  2561  2561 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:27:22.132  2561  2561 I AndroidRuntime: Using default boot image
+12-27 15:27:22.132  2561  2561 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:27:22.198  2561  2561 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:27:23.237  2561  2561 D AndroidRuntime: Shutting down VM
+12-27 15:27:30.395  2603  2603 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:27:30.398  2603  2603 I AndroidRuntime: Using default boot image
+12-27 15:27:30.398  2603  2603 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:27:30.467  2603  2603 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:27:31.482  2603  2603 D AndroidRuntime: Shutting down VM
+12-27 15:27:32.366  2027  2224 D Capacitor: Handling local request: https://localhost/_astro/CompressTool.VjBE_z0i.js
+12-27 15:27:32.370  2027  2223 D Capacitor: Handling local request: https://localhost/_astro/shared.BzExzQZU.js
+12-27 15:27:32.382  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976804, pluginId: App, methodName: addListener
+12-27 15:27:32.382  2027  2027 V Capacitor: callback: 120976804, pluginId: App, methodName: addListener, methodData: {"eventName":"backButton"}
+12-27 15:27:32.383  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976805, pluginId: App, methodName: removeListener
+12-27 15:27:32.384  2027  2027 V Capacitor: callback: 120976805, pluginId: App, methodName: removeListener, methodData: {"eventName":"backButton","callbackId":"120976802"}
+12-27 15:27:36.439  2639  2639 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:27:36.441  2639  2639 I AndroidRuntime: Using default boot image
+12-27 15:27:36.441  2639  2639 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:27:36.507  2639  2639 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:27:37.525  2639  2639 D AndroidRuntime: Shutting down VM
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: FATAL EXCEPTION: main
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: PID: 2639
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:300)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.nafCheck(AccessibilityNodeInfoDumper.java:276)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:200)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpWindowToFile(AccessibilityNodeInfoDumper.java:96)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.commands.uiautomator.DumpCommand.run(DumpCommand.java:111)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.commands.uiautomator.Launcher.main(Launcher.java:83)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+12-27 15:27:37.525  2639  2639 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:355)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: Error reporting crash
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: java.lang.RuntimeException: Bad file descriptor
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at android.os.BinderProxy.transactNative(Native Method)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at android.os.IServiceManager$Stub$Proxy.checkService(IServiceManager.java:421)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at android.os.ServiceManagerProxy.getService(ServiceManagerNative.java:63)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at android.os.ServiceManager.rawGetService(ServiceManager.java:372)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at android.os.ServiceManager.getService(ServiceManager.java:147)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at android.app.ActivityManager$1.create(ActivityManager.java:4687)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at android.app.ActivityManager$1.create(ActivityManager.java:4684)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at android.util.Singleton.get(Singleton.java:43)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at android.app.ActivityManager.getService(ActivityManager.java:4675)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$KillApplicationHandler.uncaughtException(RuntimeInit.java:156)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1073)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1068)
+12-27 15:27:37.529  2639  2639 E AndroidRuntime: 	at java.lang.Thread.dispatchUncaughtException(Thread.java:2306)
+12-27 15:27:39.647  2658  2658 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:27:39.649  2658  2658 I AndroidRuntime: Using default boot image
+12-27 15:27:39.650  2658  2658 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:27:39.720  2658  2658 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:27:40.736  2658  2658 I AccessibilityNodeInfoDumper: Null child 0/2, parent: android.view.accessibility.AccessibilityNodeInfo@8ef1; boundsInParent: Rect(0, 0 - 394, 783); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: true; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_CLEAR_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:27:40.736  2658  2658 I AccessibilityNodeInfoDumper: Null child 1/2, parent: android.view.accessibility.AccessibilityNodeInfo@8ef1; boundsInParent: Rect(0, 0 - 394, 783); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: true; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_CLEAR_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:27:40.739  2658  2658 D AndroidRuntime: Shutting down VM
+12-27 15:27:42.741  2690  2690 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:27:42.743  2690  2690 I AndroidRuntime: Using default boot image
+12-27 15:27:42.743  2690  2690 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:27:42.810  2690  2690 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:27:43.822  2690  2690 I AccessibilityNodeInfoDumper: Null child 0/2, parent: android.view.accessibility.AccessibilityNodeInfo@8ef1; boundsInParent: Rect(0, 0 - 394, 783); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: true; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_CLEAR_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:27:43.822  2690  2690 I AccessibilityNodeInfoDumper: Null child 1/2, parent: android.view.accessibility.AccessibilityNodeInfo@8ef1; boundsInParent: Rect(0, 0 - 394, 783); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: true; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_CLEAR_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:27:43.825  2690  2690 D AndroidRuntime: Shutting down VM
+12-27 15:27:44.771  2027  2027 V Capacitor/AppPlugin: Notifying listeners for event pause
+12-27 15:27:44.772  2027  2027 D Capacitor/AppPlugin: No listeners found for event pause
+12-27 15:27:44.772  2027  2027 D Capacitor: App paused
+12-27 15:27:46.648  2027  2027 D Capacitor/AppPlugin: Firing change: false
+12-27 15:27:46.649  2027  2027 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+12-27 15:27:46.649  2027  2027 D Capacitor/AppPlugin: No listeners found for event appStateChange
+12-27 15:27:46.649  2027  2027 D Capacitor: App stopped
+12-27 15:27:46.649  2027  2027 D Capacitor: Saving instance state!
+12-27 15:27:48.844  2751  2751 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:27:48.846  2751  2751 I AndroidRuntime: Using default boot image
+12-27 15:27:48.846  2751  2751 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:27:48.914  2751  2751 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:27:50.713  2751  2751 D AndroidRuntime: Shutting down VM
+12-27 15:27:51.641  2027  2027 D Capacitor: App restarted
+12-27 15:27:51.642  2027  2027 D Capacitor: App started
+12-27 15:27:51.643  2027  2027 D Capacitor: Unable to find a Capacitor plugin to handle requestCode, trying Cordova plugins 1760165995
+12-27 15:27:51.643  2027  2027 D Capacitor/AppPlugin: Firing change: true
+12-27 15:27:51.643  2027  2027 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+12-27 15:27:51.643  2027  2027 D Capacitor/AppPlugin: No listeners found for event appStateChange
+12-27 15:27:51.643  2027  2027 V Capacitor/AppPlugin: Notifying listeners for event resume
+12-27 15:27:51.643  2027  2027 D Capacitor/AppPlugin: No listeners found for event resume
+12-27 15:27:51.643  2027  2027 D Capacitor: App resumed
+12-27 15:27:52.045  1387  1586 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/filebound-noise-1mb.pdf. Uid: 10118
+12-27 15:27:52.128  1387  1413 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/filebound-noise-1mb.pdf. Uid: 10118
+12-27 15:27:52.241  1387  1586 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/filebound-noise-1mb.pdf. Uid: 10118
+12-27 15:27:52.245  1387  1425 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/filebound-noise-1mb.pdf. Uid: 10118
+12-27 15:27:52.250  1387  1433 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/filebound-noise-1mb.pdf. Uid: 10118
+12-27 15:27:52.256  1387  1413 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/filebound-noise-1mb.pdf. Uid: 10118
+12-27 15:27:52.320  1387  2783 I MediaProvider: Open with lower FS for /storage/emulated/0/Download/filebound-noise-1mb.pdf. Uid: 10118
+12-27 15:27:53.462  2027  2046 I m.filebound.app: Compiler allocated 4533KB to compile void android.view.ViewRootImpl.performTraversals()
+12-27 15:27:58.788  2806  2806 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:27:58.791  2806  2806 I AndroidRuntime: Using default boot image
+12-27 15:27:58.791  2806  2806 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:27:58.860  2806  2806 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:27:59.877  2806  2806 D AndroidRuntime: Shutting down VM
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: FATAL EXCEPTION: main
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: PID: 2806
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:300)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.nafCheck(AccessibilityNodeInfoDumper.java:276)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:200)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpWindowToFile(AccessibilityNodeInfoDumper.java:96)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.commands.uiautomator.DumpCommand.run(DumpCommand.java:111)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.commands.uiautomator.Launcher.main(Launcher.java:83)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:355)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: Error reporting crash
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: java.lang.RuntimeException: Bad file descriptor
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at android.os.BinderProxy.transactNative(Native Method)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at android.os.IServiceManager$Stub$Proxy.checkService(IServiceManager.java:421)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at android.os.ServiceManagerProxy.getService(ServiceManagerNative.java:63)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at android.os.ServiceManager.rawGetService(ServiceManager.java:372)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at android.os.ServiceManager.getService(ServiceManager.java:147)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at android.app.ActivityManager$1.create(ActivityManager.java:4687)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at android.app.ActivityManager$1.create(ActivityManager.java:4684)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at android.util.Singleton.get(Singleton.java:43)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at android.app.ActivityManager.getService(ActivityManager.java:4675)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$KillApplicationHandler.uncaughtException(RuntimeInit.java:156)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1073)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1068)
+12-27 15:27:59.878  2806  2806 E AndroidRuntime: 	at java.lang.Thread.dispatchUncaughtException(Thread.java:2306)
+12-27 15:28:01.981  2824  2824 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:28:01.983  2824  2824 I AndroidRuntime: Using default boot image
+12-27 15:28:01.983  2824  2824 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:28:02.050  2824  2824 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:28:03.064  2824  2824 I AccessibilityNodeInfoDumper: Null child 0/2, parent: android.view.accessibility.AccessibilityNodeInfo@8f17; boundsInParent: Rect(0, 0 - 394, 783); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:28:03.064  2824  2824 I AccessibilityNodeInfoDumper: Null child 1/2, parent: android.view.accessibility.AccessibilityNodeInfo@8f17; boundsInParent: Rect(0, 0 - 394, 783); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:28:03.069  2824  2824 D AndroidRuntime: Shutting down VM
+12-27 15:28:04.003  2846  2846 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:28:04.005  2846  2846 I AndroidRuntime: Using default boot image
+12-27 15:28:04.005  2846  2846 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:28:04.074  2846  2846 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:28:05.087  2846  2846 I AccessibilityNodeInfoDumper: Null child 0/2, parent: android.view.accessibility.AccessibilityNodeInfo@8f17; boundsInParent: Rect(0, 0 - 394, 783); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:28:05.087  2846  2846 I AccessibilityNodeInfoDumper: Null child 1/2, parent: android.view.accessibility.AccessibilityNodeInfo@8f17; boundsInParent: Rect(0, 0 - 394, 783); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:28:05.089  2846  2846 D AndroidRuntime: Shutting down VM
+12-27 15:28:06.118  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976806, pluginId: NavBar, methodName: setKeepScreenOn
+12-27 15:28:06.118  2027  2027 V Capacitor: callback: 120976806, pluginId: NavBar, methodName: setKeepScreenOn, methodData: {"on":true}
+12-27 15:28:06.169  2027  2027 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+12-27 15:28:06.288  2027  2195 D Capacitor: Handling local request: https://localhost/favicon.svg
+12-27 15:28:06.305  2027  2223 D Capacitor: Handling local request: https://localhost/_astro/compress.worker-B_qPPjJc.js
+12-27 15:28:06.941  2869  2869 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:28:06.948  2869  2869 I AndroidRuntime: Using default boot image
+12-27 15:28:06.948  2869  2869 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:28:07.003  2027  2195 D Capacitor: Handling local request: https://localhost/_astro/gs-BkcY2AfY.wasm
+12-27 15:28:07.104  2869  2869 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:28:08.468  2027  2027 I Capacitor/Console: File: https://localhost/_astro/compress.worker-B_qPPjJc.js - Line 61 - Msg: GPL Ghostscript 9.56.0 (2022-03-29)
+12-27 15:28:08.469  2027  2027 I Capacitor/Console: File: https://localhost/_astro/compress.worker-B_qPPjJc.js - Line 61 - Msg: Copyright (C) 2022 Artifex Software, Inc.  All rights reserved.
+12-27 15:28:08.470  2027  2027 I Capacitor/Console: File: https://localhost/_astro/compress.worker-B_qPPjJc.js - Line 61 - Msg: This software is supplied under the GNU AGPLv3 and comes with NO WARRANTY:
+12-27 15:28:08.470  2027  2027 I Capacitor/Console: File: https://localhost/_astro/compress.worker-B_qPPjJc.js - Line 61 - Msg: see the file COPYING for details.
+12-27 15:28:09.940  2027  2027 I Capacitor/Console: File: https://localhost/_astro/compress.worker-B_qPPjJc.js - Line 61 - Msg: Processing pages 1 through 2.
+12-27 15:28:10.025  2027  2027 I Capacitor/Console: File: https://localhost/_astro/compress.worker-B_qPPjJc.js - Line 61 - Msg: Page 1
+12-27 15:28:12.208  2027  2027 I Capacitor/Console: File: https://localhost/_astro/compress.worker-B_qPPjJc.js - Line 61 - Msg: Page 2
+12-27 15:28:14.644  2027  2195 D Capacitor: Handling local request: https://localhost/_astro/inter-extra-wght-normal.CwWlnjR_.woff2
+12-27 15:28:14.678  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976807, pluginId: NavBar, methodName: setKeepScreenOn
+12-27 15:28:14.683  2027  2027 V Capacitor: callback: 120976807, pluginId: NavBar, methodName: setKeepScreenOn, methodData: {"on":false}
+12-27 15:28:14.978  2027  2027 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+12-27 15:28:16.094  2869  2869 D AndroidRuntime: Shutting down VM
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: FATAL EXCEPTION: main
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: PID: 2869
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:300)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.nafCheck(AccessibilityNodeInfoDumper.java:276)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:200)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpNodeRec(AccessibilityNodeInfoDumper.java:225)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.dumpWindowToFile(AccessibilityNodeInfoDumper.java:96)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.commands.uiautomator.DumpCommand.run(DumpCommand.java:111)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.commands.uiautomator.Launcher.main(Launcher.java:83)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit.nativeFinishInit(Native Method)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit.main(RuntimeInit.java:355)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: Error reporting crash
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: java.lang.RuntimeException: Bad file descriptor
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at android.os.BinderProxy.transactNative(Native Method)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at android.os.IServiceManager$Stub$Proxy.checkService(IServiceManager.java:421)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at android.os.ServiceManagerProxy.getService(ServiceManagerNative.java:63)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at android.os.ServiceManager.rawGetService(ServiceManager.java:372)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at android.os.ServiceManager.getService(ServiceManager.java:147)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at android.app.ActivityManager$1.create(ActivityManager.java:4687)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at android.app.ActivityManager$1.create(ActivityManager.java:4684)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at android.util.Singleton.get(Singleton.java:43)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at android.app.ActivityManager.getService(ActivityManager.java:4675)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$KillApplicationHandler.uncaughtException(RuntimeInit.java:156)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1073)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1068)
+12-27 15:28:16.095  2869  2869 E AndroidRuntime: 	at java.lang.Thread.dispatchUncaughtException(Thread.java:2306)
+12-27 15:28:18.250  2907  2907 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:28:18.253  2907  2907 I AndroidRuntime: Using default boot image
+12-27 15:28:18.254  2907  2907 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:28:18.340  2907  2907 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:28:19.362  2907  2907 I AccessibilityNodeInfoDumper: Null child 0/2, parent: android.view.accessibility.AccessibilityNodeInfo@8f3d; boundsInParent: Rect(0, 556 - 394, 1339); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:28:19.362  2907  2907 I AccessibilityNodeInfoDumper: Null child 1/2, parent: android.view.accessibility.AccessibilityNodeInfo@8f3d; boundsInParent: Rect(0, 556 - 394, 1339); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:28:19.366  2907  2907 D AndroidRuntime: Shutting down VM
+12-27 15:28:25.341  2926  2926 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:28:25.343  2926  2926 I AndroidRuntime: Using default boot image
+12-27 15:28:25.343  2926  2926 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:28:25.412  2926  2926 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:28:26.427  2926  2926 I AccessibilityNodeInfoDumper: Null child 0/2, parent: android.view.accessibility.AccessibilityNodeInfo@8f3d; boundsInParent: Rect(0, 556 - 394, 1339); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:28:26.427  2926  2926 I AccessibilityNodeInfoDumper: Null child 1/2, parent: android.view.accessibility.AccessibilityNodeInfo@8f3d; boundsInParent: Rect(0, 556 - 394, 1339); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:28:26.433  2926  2926 D AndroidRuntime: Shutting down VM
+12-27 15:28:28.424  2958  2958 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:28:28.427  2958  2958 I AndroidRuntime: Using default boot image
+12-27 15:28:28.427  2958  2958 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:28:28.496  2958  2958 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:28:29.510  2958  2958 I AccessibilityNodeInfoDumper: Null child 0/2, parent: android.view.accessibility.AccessibilityNodeInfo@8f3d; boundsInParent: Rect(0, 556 - 394, 1339); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:28:29.510  2958  2958 I AccessibilityNodeInfoDumper: Null child 1/2, parent: android.view.accessibility.AccessibilityNodeInfo@8f3d; boundsInParent: Rect(0, 556 - 394, 1339); boundsInScreen: Rect(0, 0 - 1083, 2151); packageName: com.filebound.app; className: android.webkit.WebView; text: FileBound App — PDF tools in your pocket; error: null; maxTextLength: -1; stateDescription: null; contentDescription: null; tooltipText: null; viewIdResName: null; uniqueId: null; checkable: false; checked: false; focusable: true; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: false; visible: true; actions: [AccessibilityAction: ACTION_SHOW_ON_SCREEN - null, AccessibilityAction: ACTION_CONTEXT_CLICK - null, AccessibilityAction: ACTION_NEXT_HTML_ELEMENT - null, AccessibilityAction: ACTION_PREVIOUS_HTML_ELEMENT - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_FOCUS - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null]; isTextSelectable: false
+12-27 15:28:29.514  2958  2958 D AndroidRuntime: Shutting down VM
+12-27 15:28:30.484  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976808, pluginId: Filesystem, methodName: requestPermissions
+12-27 15:28:30.484  2027  2027 V Capacitor: callback: 120976808, pluginId: Filesystem, methodName: requestPermissions, methodData: {}
+12-27 15:28:30.487  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976809, pluginId: Filesystem, methodName: stat
+12-27 15:28:30.487  2027  2027 V Capacitor: callback: 120976809, pluginId: Filesystem, methodName: stat, methodData: {"path":"FileBound\/filebound-noise-1mb.pdf","directory":"DOCUMENTS"}
+12-27 15:28:30.497  2027  2027 D Capacitor: Sending plugin error: {"save":false,"callbackId":"120976809","pluginId":"Filesystem","methodName":"stat","success":false,"error":{"message":"'stat' failed because file at '\/storage\/emulated\/0\/Documents\/FileBound\/filebound-noise-1mb.pdf' does not exist.","code":"OS-PLUG-FILE-0008"}}
+12-27 15:28:30.696  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976810, pluginId: Filesystem, methodName: writeFile
+12-27 15:28:30.746  2027  2027 V Capacitor: callback: 120976810, pluginId: Filesystem, methodName: writeFile, methodData: {"path":"FileBound\/filebound-noise-1mb.pdf","data":"JVBERi0xLjcKJYGBgYEKCjEgMCBvYmoKPDwKL1R5cGUgL1BhZ2VzCi9LaWRzIFsgNSAwIFIgNyAwIFIgXQovQ291bnQgMgo+PgplbmRvYmoKCjIgMCBvYmoKPDwKL1R5cGUgL0NhdGFsb2cKL1BhZ2VzIDEgMCBSCj4+CmVuZG9iagoKNCAwIG9iago8PAovVHlwZSAvWE9iamVjdAovU3VidHlwZSAvSW1hZ2UKL0JpdHNQZXJDb21wb25lbnQgOAovV2lkdGggNTEyCi9IZWlnaHQgNTEyCi9Db2xvclNwYWNlIC9EZXZpY2VSR0IKL1NNYXNrIDkgMCBSCi9GaWx0ZXIgL0ZsYXRlRGVjb2RlCi9MZW5ndGggNzg1MTUyCj4+CnN0cmVhbQp4nBRcZVQczRLdD0JwDe5uwRe34O5hcXcP7iSLuwRf3GWDu7tDcIK7u3vIPt7\/mTmne7rqVt17q6Xj3VHSHJqHOHw5Flgiv+sYGXu6ErgrXBYvJwBEdb5\/5TxHHuBsguyonSb9vmh089+PNLArz+POvT6GytlKbhffzChup0JmNrP9g5H9Wv+ScbW5VaPXtn9t\/f0y5DIAG0DW1y80Wd6qG4KWEBTMfqnuutXxdwZ8pw\/h4lucK+RUYTgf4esQ5tEP\/61Pe7I8qCIGu\/SF3C+KGijhbO9rrKJ3q4pNkQnMEnkBcnC+W78KeU1OMsyJpAKBVtzotHjICjJbDh6rh7m53Xizh5CTr2lh0c1JnyT0imOMjXGEJmDc2eOJSg6122iVZFZWEILGegKdCgcknGX6N13vA+0z+XNyZiCF7FL+2t9TtTaB7xLCvbE92Gv4OkOwuJ\/EcXE4ADFYd+cHzFrON5ryGDOF030zBs+BJBaS1enTjMSmRFG7OfL5pg8fbivCTlEK62KsnIAV7to22kVfXuzXvBvIgwqfynawyDRJcnOtknJAfTwKeyArCXuY5MqzkXYn2dWiWfcfrVGbUBuedKnlPUHe1DLZG5fRhksCLHk3E3owYcjCi1Bt7ZdbPWrKGTExsSTQc4fK3HAagwVWJ3dLHxS0m\/0YbdJNCYQlLMuLjVyI8ZBb8Pa6mzDrMCizIezIcXkS38qutk9crGMnDERoUSixQWhPZ2Az2lHJ30L84mjvq5ivMYUvI9DIyw2a59liDZT6HKXj9xrfOHb1AFAA8QH4WXxEcPEXk0mV06f9plVHJMhLmweKYF\/Dncz5V68kIAUNYWOHRqTUgrdHXob9br6DTCsAbT6pu1vMPmGGXANbB26CWeD7wpuNaxb5hbHITtXZosj3GZTsfHZpyY5XQ7aZNJl6kko2J2FxH2SMc3av0jaSll7hI+Nr09W6HgXDX+Pw6tdCRT6lTQkRlFYlib0UYBg4+gNQAOBSyoF+rGPCV\/gFGQw+zO6Y7ShcyALtMRrFIgqbFy38YjnBHsaPADVHrksZHsmIaIRqRITUxNf0Yzcwnq6BWcgowZSjAWKAc0f0YvxpTLDGeO6NqgLeNzvNr0s77Rn7abSLMLtazINPHzlAAFBsGioHhXxAadAF9kULT+TwrSmCselERwU46ZRi6067FxOrHp4Kc1fc\/A1lH5zuOb\/Zi7nePx3DbLe4kWZGxwP\/kLJ21euo902csDnqyuPZ5cYm8Nwx\/ew+F22u9oVNji6+9\/cpcVz3hcciu16c91NwsPuVRthVbbV+HotZhyTz9kWfKo7q4CsAABDF2XmCTz+QMI8i2\/lOH1hYzRWEvf+bCJL+aISDhO9ld+4bTrEIg2kQrBMfTETtTJMRJ1Gg6LbOOQKVIWwbKoX+hSMPqJuHvwM\/IeSaqPHkkbTZyAm47AqTJGZn23tTNy4y0qKIrNVqNOFeUCii\/u5GboJ2ewhbEUwNEGKAwe3KEZWXnSoG4IMGthR3iS8R3zPAQZ2YO3isb7cfU+bwj9Nuxn623GIs8dZbCdqPeOkz0cJAQ5S4EnPKRVuhf1Cf+Ov4CEvYsbuVxZpNJyo1VQEA8PuiwGCwJHNHUxGAy6M+LEVIquoMNajYizM3p2mk9wQ7TnifD3XhOCnLWomSGB0WPEYY3S44zs1A9XHMImx65BFLPxNwQgM+VFZDe0ZGNUzS\/RXMCsB0hNFy+JDL0Z+53jFDYdAPMlDq4pAog0xbalo4l7dk3i9Ku3nf3O6pvb\/IqNiCwYDBopec9tMGLgBw4kAQezzXmjkiNuNC9s+r5LN2D+JULsf1smjmgb+htTcHdYhgSDIMDJsfXVs8gnYo4aa8DLOzw+cZe8PUABwnvH1nUzAooNtzi8UmLv2uZDbkYvagi2p\/HR03CQCA1cV4KWTBVCtPvAkJvDevsdAqNRfiLb3tuuDmeIa08wRD9lO9TmLds9yo0k2kmcRnTASLNMXGz9bUDXq0P9sEMqtzFG\/TL0AxZPdfO0IzO80vuB4K4ff9mq6LHbiNj5SDu8sgy9qTXZbSqoRJFXqItrVWysWfGkpBnZK7V\/m9LR+oXfmjSSYKYn4u\/LBRdur7o8Cl\/L78UU7rBBP1939hy1S\/Xq35pbOcel3J1hbu\/LLKBScmJeJ249FtRRoLAVVNuhLA6xu3+Sb8xxoPtxiFP5293hwBd0h7Ufh0Udxt66zMouxWcfJOIlmfGQalEmDfNRFo45PvtogUyfsqVt8K8F+6dXA5To5\/rKak1u5kdMNfIOOVj1o90IAH0q1xVKYAbqQ4bpZ8WXm7GnIlDQ+D9fwZiBOgYPDd0R2TlYa9wxPAllS9ToSx0RAGBS1nMnZHpfz5iNWLDZD1mibW4QHBAJPGLa3Ix1AoID7lkaKtCQyAnb92akNk6UW8ATBYxmDeD3vdRCr\/nNbsj5XxQVjMZB3LaQ8CfU23VK5UFbz8RzsWwep7po08VJ373TAxr+Pt8JGvvaab1OsQ0LwH6+5AazqqZJgR1lhlQefULHJNq8mnOSGwLXk\/uo96ELAeBgYLr2F\/DG\/czyc4VuGDwQAhSy+1oaXMptvLkAO7eQymTzJBUw2nFRclG3EfHH76O4RRqVGI22egwJa+5IN4cCUsQ2N9lt0WYz9PhUerPmW63YAxPAl2R8Za4wlK2GjgD3nHSNlRYl0V7ifVFlsVU5hiaIYF4at7jfWyZF24gx3is4\/wi1+gVusZxL\/eI+vM3KtDVHUP5fPPeml\/JuVq4rhaFWmArAuLFUzkxwMLluOLTZEqdCSppFDLQu4EA87a47FnQpkB10z0tXXeY17YNIeD2nzbHbdak9SJr800\/9691UwXuIzWdzhRGYrrAm7mtZYB04CuMpdvGyzkFN2Ic+iZ+jrQXJCQrt7DsJulgEdwzOYqAzuRd089WZdynItHONjwzyptk7qjTdrvZ4PKOTzO7rTrrBqWnDbYkrAQehMt7cnvjsWvyMkEE1miKD5KZgsZWt+i6AqBDuG2szykWLZOvzrOOV8D7myvroRaO+gRNG3vuEf07xd79RECEjnHPrNWBChv6OLs788tZsTySxJHNLbRQHfnGGwespYYzGh+ihyLD1ne6+O\/\/YsK54n+7YDDQnwYGblJvWKQhb2l6TEfY0jULuZxTcJq7ArWfnDaE0RaFQYAauEAUiZKZlZ2f5td\/05ht17f45l0f60kN7X8bfglu+Q9tFOAI9vkqWTUi0ondoqYima8QddRbJ0wNxnexkx1C15Y9H8BYdaumxL90gn+HwpaCeiej05WwnUnVRx302TPGUaT0Q2wfRJqOXwSMjQYtqlqIiZXaYdCccCnjdSEMD0gVhTeS9b3b0QvikcYkUrEN4TGxqW07qPyx51aG8rlNAir7RmXx7QFqy9ycETKbpL9OP74bcIGLzbqcQKfN0fkgqxdHYNcKfyE8a19DN8jXd3oxvrLecbKU3ckyex\/O1LdQ
+12-27 15:28:30.889  2027  2027 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 120976811, pluginId: Share, methodName: share
+12-27 15:28:30.889  2027  2027 V Capacitor: callback: 120976811, pluginId: Share, methodName: share, methodData: {"title":"filebound-noise-1mb.pdf","url":"file:\/\/\/storage\/emulated\/0\/Documents\/FileBound\/filebound-noise-1mb.pdf"}
+12-27 15:28:30.898  2027  2027 V Capacitor/AppPlugin: Notifying listeners for event pause
+12-27 15:28:30.898  2027  2027 D Capacitor/AppPlugin: No listeners found for event pause
+12-27 15:28:30.898  2027  2027 D Capacitor: App paused
+12-27 15:28:30.933  2027  2974 D MediaScannerConnection: Scanned /storage/emulated/0/Documents/FileBound/filebound-noise-1mb.pdf to content://media/external_primary/file/1000000022
+12-27 15:28:36.973  3021  3021 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:28:36.975  3021  3021 I AndroidRuntime: Using default boot image
+12-27 15:28:36.975  3021  3021 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:28:37.045  3021  3021 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:28:38.061  3021  3021 D AndroidRuntime: Shutting down VM
+12-27 15:28:38.933  2027  2027 D Capacitor: Unable to find a Capacitor plugin to handle requestCode, trying Cordova plugins 1484361994
+12-27 15:28:38.933  2027  2027 D Capacitor: Sending plugin error: {"save":false,"callbackId":"120976811","pluginId":"Share","methodName":"share","success":false,"error":{"message":"Share canceled"}}
+12-27 15:28:38.934  2027  2027 D Capacitor/AppPlugin: Firing change: true
+12-27 15:28:38.934  2027  2027 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+12-27 15:28:38.934  2027  2027 D Capacitor/AppPlugin: No listeners found for event appStateChange
+12-27 15:28:38.934  2027  2027 V Capacitor/AppPlugin: Notifying listeners for event resume
+12-27 15:28:38.934  2027  2027 D Capacitor/AppPlugin: No listeners found for event resume
+12-27 15:28:38.934  2027  2027 D Capacitor: App resumed
