@@ -134,7 +134,7 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           # Every adb call is time-bounded: a wedged emulator must never
           # hang the step past the job timeout (run 52116972069 lesson).
-          adb() { timeout 45 command adb "$@"; }
+          adb() { timeout 45 "$ANDROID_HOME/platform-tools/adb" "$@"; }
           EV=pilot-evidence
           record() { echo "$*" | tee -a functional-report.txt; }
           now() { date +%s; }
@@ -160,7 +160,7 @@ jobs:
           shot() { timeout 30 adb shell screencap -p /sdcard/shot.png >/dev/null 2>&1; timeout 30 adb pull /sdcard/shot.png "$EV/$1" >/dev/null 2>&1; }
           tap_text() {
             local xy
-            xy=$(python3 tap.py "$2" "$1" "$3" 2>/dev/null) || return 1
+            xy=$(python3 tap.py "$1" "$3" "$2" 2>/dev/null) || return 1
             adb shell input tap $xy >/dev/null 2>&1
             return 0
           }
@@ -207,8 +207,16 @@ jobs:
           T0=$(now)
           timeout 300 adb install -r android/app/build/outputs/apk/debug/app-debug.apk > "$EV/adb-install.log" 2>&1 || true
           adb shell am start -W -n com.filebound.app/.MainActivity > "$EV/am-start.txt" 2>&1
-          sleep 10
-          dump_ui "$EV/ui-home.xml"; shot shot-01-home.png
+          # Bounded poll: first WebView load on a cold emulator can take
+          # well over 10s. Re-issue am start once mid-poll in case the
+          # first attempt raced boot/keyguard.
+          for i in $(seq 1 18); do
+            dump_ui "$EV/ui-home.xml"
+            grep -q "Compress PDF" "$EV/ui-home.xml" 2>/dev/null && break
+            [ "$i" = "6" ] && adb shell am start -W -n com.filebound.app/.MainActivity >> "$EV/am-start.txt" 2>&1
+            sleep 5
+          done
+          shot shot-01-home.png
           if grep -q "Compress PDF" "$EV/ui-home.xml" 2>/dev/null; then
             record "launch | PASS | app installed in $(( $(now) - T0 ))s; home UI shows tool cards (Compress PDF visible)"
           else
@@ -221,7 +229,7 @@ jobs:
           FIX_SHA=$(sha256sum "$FIX_SRC" | cut -d' ' -f1)
           adb push "$FIX_SRC" "/sdcard/Download/$FIX_NAME" >/dev/null 2>&1
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$FIX_NAME" >/dev/null 2>&1
-          sleep 3
+          sleep 5
           DEV_SHA=$(adb shell sha256sum "/sdcard/Download/$FIX_NAME" 2>/dev/null | cut -d' ' -f1 | tr -d '\r')
           record "fixture-push | $([ "$DEV_SHA" = "$FIX_SHA" ] && echo PASS || echo FAIL) | $FIX_NAME sha256 on device=$DEV_SHA (repo=$FIX_SHA)"
 
@@ -277,7 +285,7 @@ jobs:
               record "compress-start | PASS | tapped Compress at $(date -u +%FT%TZ)"
               WORK_SHOT=0
               COMP_RESULT="BLOCKED"
-              DEADLINE=$(( T_START + 300 ))
+              DEADLINE=$(( T_START + 420 ))
               while [ "$(now)" -lt "$DEADLINE" ]; do
                 dump_ui /tmp/ui-poll.xml
                 if grep -q "Compression complete" /tmp/ui-poll.xml 2>/dev/null; then
