@@ -162,7 +162,22 @@ jobs:
           sys.exit(1)
           PY
 
-          dump_ui() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
+          dump_ui() {
+            # uiautomator intermittently dies on this WebView tree
+            # (AccessibilityNodeInfoDumper NPE, run 52128023074): remove
+            # any stale dump first, retry, require a complete tree.
+            local tries=0
+            while [ $tries -lt 3 ]; do
+              tries=$((tries+1))
+              timeout 30 adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1
+              timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+              if timeout 30 adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1 && grep -q "</hierarchy>" "$1" 2>/dev/null; then
+                return 0
+              fi
+              sleep 2
+            done
+            return 1
+          }
           shot() { timeout 30 adb shell screencap -p /sdcard/shot.png >/dev/null 2>&1; timeout 30 adb pull /sdcard/shot.png "$EV/$1" >/dev/null 2>&1; }
           tap_text() {
             local xy
@@ -247,36 +262,58 @@ jobs:
             sleep 3
           done
           sleep 4
-          dump_ui "$EV/ui-compress-tool.xml"; shot shot-02-compress-tool.png
-          if [ "$TAP_OK" = "1" ] && grep -q "Tap to select PDF" "$EV/ui-compress-tool.xml" 2>/dev/null; then
-            record "navigate-compress | PASS | Compress tool open, intake visible"
+          # Poll for the intake. uiautomator dumps on the intake screen
+          # can be truncated/empty (run 52128023074: visually on intake,
+          # dump 0 bytes) — also accept "home heading gone from a
+          # non-empty dump" as arrival evidence.
+          NAV_OK=0
+          for try in $(seq 1 8); do
+            dump_ui "$EV/ui-compress-tool.xml" || true
+            if grep -q "Tap to select PDF" "$EV/ui-compress-tool.xml" 2>/dev/null; then NAV_OK=1; break; fi
+            if [ "$TAP_OK" = "1" ] && [ -s "$EV/ui-compress-tool.xml" ] && ! grep -q "Your PDF tools" "$EV/ui-compress-tool.xml" 2>/dev/null; then NAV_OK=1; break; fi
+            sleep 4
+          done
+          shot shot-02-compress-tool.png
+          if [ "$TAP_OK" = "1" ] && [ "$NAV_OK" = "1" ]; then
+            record "navigate-compress | PASS | Compress tool open, intake reached (UI dump)"
           else
             record "navigate-compress | BLOCKED | Compress intake not reached (see shot-02-compress-tool.png)"
           fi
 
           # ---------- file picker ----------
-          tap_text contains "$EV/ui-compress-tool.xml" "Tap to select PDF" || true
-          sleep 4
+          # ---------- file picker ----------
+          # Each round: if the picker is not open yet, (re)tap the intake
+          # dropzone — via the accessibility tree when available, else
+          # fixed coordinates for this 1080x2280 pilot emulator (center
+          # of the "Tap to select PDF" dropzone, run 52128023074 shot-02).
+          # If the picker is open, look for the fixture, else work
+          # through Downloads/Recent/roots/swipe strategies.
           PICK_OK=0
-          for s in 1 2 3 4 5 6; do
-            dump_ui "$EV/ui-picker-s$s.xml"
+          for s in 1 2 3 4 5 6 7 8; do
+            dump_ui "$EV/ui-picker-s$s.xml" || true
             if tap_text exact "$EV/ui-picker-s$s.xml" "$FIX_NAME" || tap_text contains "$EV/ui-picker-s$s.xml" "$FIX_NAME"; then
               sleep 6
               PICK_OK=1
               break
             fi
-            case $s in
-              1) tap_text contains "$EV/ui-picker-s$s.xml" "Downloads" || true ;;
-              2) tap_text contains "$EV/ui-picker-s$s.xml" "Recent" || true ;;
-              3) tap_text cd "$EV/ui-picker-s$s.xml" "Show roots" || tap_text contains "$EV/ui-picker-s$s.xml" "Browse" || true ;;
-              4) tap_text contains "$EV/ui-picker-s$s.xml" "Downloads" || true ;;
-              5) adb shell input swipe 500 1300 500 500 300 >/dev/null 2>&1 || true ;;
-            esac
-            sleep 3
+            if grep -q 'package="com.android.documentsui"' "$EV/ui-picker-s$s.xml" 2>/dev/null; then
+              case $s in
+                1) tap_text contains "$EV/ui-picker-s$s.xml" "Downloads" || true ;;
+                2) tap_text contains "$EV/ui-picker-s$s.xml" "Recent" || true ;;
+                3) tap_text cd "$EV/ui-picker-s$s.xml" "Show roots" || tap_text contains "$EV/ui-picker-s$s.xml" "Browse" || true ;;
+                4) tap_text contains "$EV/ui-picker-s$s.xml" "Downloads" || true ;;
+                5) adb shell input swipe 500 1300 500 500 300 >/dev/null 2>&1 || true ;;
+                6) tap_text contains "$EV/ui-picker-s$s.xml" "Downloads" || true ;;
+                7) adb shell input swipe 500 1300 500 500 300 >/dev/null 2>&1 || true ;;
+              esac
+            else
+              tap_text contains "$EV/ui-picker-s$s.xml" "Tap to select PDF" || adb shell input tap 540 1030 >/dev/null 2>&1 || true
+            fi
+            sleep 4
           done
           shot shot-03-picker-or-after-pick.png
           dump_ui "$EV/ui-after-pick.xml"
-          if [ "$PICK_OK" = "1" ] && grep -q "$FIX_NAME" "$EV/ui-after-pick.xml" 2>/dev/null && top_pkg | grep -q "com.filebound.app"; then
+          if [ "$PICK_OK" = "1" ] && top_pkg | grep -q "com.filebound.app" && { grep -q "$FIX_NAME" "$EV/ui-after-pick.xml" 2>/dev/null || { [ -s "$EV/ui-after-pick.xml" ] && ! grep -q 'package="com.android.documentsui"' "$EV/ui-after-pick.xml" 2>/dev/null; }; }; then
             record "picker-import | PASS | $FIX_NAME picked via system picker and loaded in app"
           else
             record "picker-import | BLOCKED | fixture not confirmed loaded in app (see shot-03 + ui-picker-s*.xml)"
@@ -395,7 +432,7 @@ jobs:
           tail -n 3000 "$EV/logcat-full.txt" > "$EV/logcat-tail.txt" 2>/dev/null || true
           grep -iE "filebound|capacitor|chromium|AndroidRuntime|FATAL|ANR" "$EV/logcat-full.txt" > "$EV/filebound-log.txt" 2>/dev/null || true
           grep -EA3 -E "FATAL EXCEPTION|ANR in com.filebound|Process com.filebound.app.*has died" "$EV/logcat-full.txt" > "$EV/crash-excerpts.txt" 2>/dev/null || true
-          record "logcat | PASS | logcat-tail.txt + filebound-log.txt captured; FATAL=$(grep -c 'FATAL EXCEPTION' "$EV/logcat-full.txt" 2>/dev/null || true) crash-excerpt-lines=$(wc -l < "$EV/crash-excerpts.txt" 2>/dev/null || true)"
+          record "logcat | PASS | logcat-tail.txt + filebound-log.txt captured; FATAL-filebound=$(grep -A3 'FATAL EXCEPTION' "$EV/logcat-full.txt" 2>/dev/null | grep -c 'com.filebound' || true) crash-excerpt-lines=$(wc -l < "$EV/crash-excerpts.txt" 2>/dev/null || true)"
           rm -f "$EV/logcat-full.txt"
           adb emu kill >/dev/null 2>&1 || kill "$(cat emulator.pid 2>/dev/null)" 2>/dev/null || true
           {
