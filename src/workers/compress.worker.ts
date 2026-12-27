@@ -34,11 +34,13 @@ interface CompressRequest {
 
 interface CompressResponse {
   id: string;
-  type?: 'attempt' | 'result' | 'error' | 'page';
+  type?: 'attempt' | 'result' | 'error' | 'page' | 'rung';
   label?: string;
   size?: number;
   page?: number;
   total?: number | null;
+  index?: number;
+  label?: string;
   result?: ArrayBuffer;
   error?: string;
   reached?: boolean;
@@ -97,6 +99,8 @@ self.onmessage = async (event: MessageEvent<CompressRequest>) => {
         onAttempt: (attempt) =>
           reply({ id, type: 'attempt', label: attempt.label, size: attempt.size }),
         onPage: (page) => reply({ id, type: 'page', page, total: totalPages ?? null }),
+        onRung: (rung) =>
+          reply({ id, type: 'rung', index: rung.index, total: rung.total, label: rung.label }),
       });
       const buffer = postTransfer(res.bytes);
       reply(

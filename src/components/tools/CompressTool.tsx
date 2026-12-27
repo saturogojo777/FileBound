@@ -9,7 +9,7 @@ import {
   pickSmaller,
   repackLossless,
 } from '../../lib';
-import type { GsQuality, SmallerResult, TargetAttempt } from '../../lib';
+import type { GsQuality, RungInfo, SmallerResult, TargetAttempt } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
 import { downloadBytes, makePdfEntry, zipFiles } from '../../ui/files';
 import { saveBytesNative, bytesToBase64 } from '../../ui/save';
@@ -43,6 +43,8 @@ interface FileResult {
   /** Target-size mode only: whether the target was actually met. */
   targetReached?: boolean;
   targetBytes?: number;
+  /** Target-size mode only: every rung actually tried, in order. */
+  attempts?: TargetAttempt[];
 }
 
 interface WorkerOutcome {
@@ -90,6 +92,7 @@ export default function CompressTool() {
   const [runError, setRunError] = useState<string | null>(null);
   const [actionNote, setActionNote] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [results, setResults] = useState<Record<string, FileResult>>({});
   const workerRef = useRef<Worker | null>(null);
@@ -101,6 +104,7 @@ export default function CompressTool() {
         reject: (e: Error) => void;
         onAttempt?: (a: TargetAttempt) => void;
         onPage?: (page: number, total: number | null) => void;
+        onRung?: (r: RungInfo) => void;
       }
     >(),
   );
@@ -127,12 +131,13 @@ export default function CompressTool() {
       worker.onmessage = (
         event: MessageEvent<{
           id: string;
-          type?: 'attempt' | 'result' | 'error' | 'page';
+          type?: 'attempt' | 'result' | 'error' | 'page' | 'rung';
           result?: ArrayBuffer;
           error?: string;
           label?: string;
           size?: number;
           page?: number;
+          index?: number;
           total?: number | null;
           reached?: boolean;
           engine?: SmallerResult['engine'];
@@ -147,6 +152,7 @@ export default function CompressTool() {
           label,
           size,
           page,
+          index,
           total,
           reached,
           engine,
@@ -160,6 +166,10 @@ export default function CompressTool() {
         }
         if (type === 'page') {
           pending.onPage?.(page ?? 0, total ?? null);
+          return;
+        }
+        if (type === 'rung') {
+          pending.onRung?.({ index: index ?? 0, total: total ?? 6, label: label ?? '' });
           return;
         }
         pendingRef.current.delete(id);
@@ -185,13 +195,14 @@ export default function CompressTool() {
     request: { kind: 'preset'; quality: GsQuality } | { kind: 'target'; targetBytes: number },
     onAttempt?: (a: TargetAttempt) => void,
     onPage?: (page: number, total: number | null) => void,
+    onRung?: (r: RungInfo) => void,
   ): Promise<WorkerOutcome> => {
     const worker = getWorker();
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     // Transfer a copy: the caller's buffer must stay alive for download.
     const copy = entry.bytes.slice(0);
     const promise = new Promise<WorkerOutcome>((resolve, reject) => {
-      pendingRef.current.set(id, { resolve, reject, onAttempt, onPage });
+      pendingRef.current.set(id, { resolve, reject, onAttempt, onPage, onRung });
     });
     worker.postMessage({ id, ...request, pdfData: copy.buffer, totalPages: entry.pageCount }, [
       copy.buffer as ArrayBuffer,
@@ -266,6 +277,11 @@ export default function CompressTool() {
           label: mode === 'target' ? 'Compressing toward target size…' : 'Repacking losslessly…',
           fraction: null as number | null,
           detail: null as string | null,
+          rungIndex: 0,
+          rungTotal: mode === 'target' ? 6 : 1,
+          attemptLine: null as string | null,
+          lastPage: 0,
+          totalPages: entry.pageCount,
         };
         const push = () =>
           setRunProgress({
@@ -276,15 +292,52 @@ export default function CompressTool() {
             detail: prog.detail,
           });
         push();
+        const onRung = (r: RungInfo) => {
+          prog.rungIndex = r.index;
+          prog.rungTotal = r.total;
+          prog.lastPage = 0;
+          prog.label = `Trying ${r.label} (${r.index + 1}/${r.total})`;
+          // Overall fraction advances rung by rung and never sits at 100%:
+          // completed rungs plus this rung's page progress, over all rungs.
+          prog.fraction = r.total > 0 ? r.index / r.total : null;
+          push();
+        };
         const onPage = (page: number, total: number | null) => {
-          prog.label = total
-            ? `Compressing — page ${page} of ${total}`
-            : `Compressing — page ${page}`;
-          prog.fraction = total && total > 0 ? Math.min(1, page / total) : null;
+          prog.lastPage = page;
+          if (total) prog.totalPages = total;
+          if (mode === 'target') {
+            const pageFrac = total && total > 0 ? page / total : 0;
+            prog.fraction =
+              prog.rungTotal > 0 ? (prog.rungIndex + pageFrac) / prog.rungTotal : null;
+            prog.detail = [prog.attemptLine, total ? `page ${page} of ${total}` : `page ${page}`]
+              .filter(Boolean)
+              .join(' · ');
+          } else {
+            prog.label = total
+              ? `Compressing — page ${page} of ${total}`
+              : `Compressing — page ${page}`;
+            // Cap below 100% while the engine is still finishing the file.
+            prog.fraction = total && total > 0 ? Math.min(0.99, page / total) : null;
+          }
           push();
         };
         const onAttempt = (a: TargetAttempt) => {
-          prog.detail = `${a.label} → ${formatFileSize(a.size)} (target ${formatFileSize(targetBytes ?? 0)})`;
+          const reached = a.size <= (targetBytes ?? Number.POSITIVE_INFINITY);
+          prog.attemptLine = `${a.label}: ${formatFileSize(a.size)}, ${reached ? 'reached ✓' : 'not enough'}`;
+          prog.detail = [
+            prog.attemptLine,
+            prog.totalPages && prog.lastPage > 0
+              ? `page ${prog.lastPage} of ${prog.totalPages}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          push();
+        };
+        const finishing = () => {
+          prog.label = 'Finishing…';
+          prog.fraction = null;
+          prog.detail = null;
           push();
         };
         if (mode === 'target') {
@@ -294,7 +347,9 @@ export default function CompressTool() {
             { kind: 'target', targetBytes: targetBytes ?? 0 },
             onAttempt,
             onPage,
+            onRung,
           );
+          finishing();
           const picked: SmallerResult = {
             bytes: outcome.bytes,
             engine: outcome.engine ?? 'ghostscript',
@@ -310,6 +365,7 @@ export default function CompressTool() {
               outName,
               targetReached: outcome.reached ?? true,
               targetBytes: targetBytes ?? undefined,
+              attempts: outcome.attempts,
             },
           }));
           completed += 1;
@@ -323,6 +379,7 @@ export default function CompressTool() {
           // Repack can fail on odd files — Ghostscript may still work.
         }
         const outcome = await callWorker(entry, { kind: 'preset', quality }, undefined, onPage);
+        finishing();
         candidates.push({ bytes: outcome.bytes, engine: 'ghostscript' });
         const picked = pickSmaller(entry.bytes, candidates);
         const outName =
@@ -352,6 +409,7 @@ export default function CompressTool() {
   const openResult = async (r: FileResult) => {
     setActionError(null);
     setActionNote(null);
+    setSavingId(r.entryId);
     try {
       if (Capacitor.isNativePlatform()) {
         const saved = await saveBytesNative(bytesToBase64(r.picked.bytes), r.outName);
@@ -365,6 +423,8 @@ export default function CompressTool() {
       }
     } catch (err) {
       setActionError(toFriendlyError(err).message);
+    } finally {
+      setSavingId(null);
     }
   };
 
@@ -372,6 +432,7 @@ export default function CompressTool() {
   const shareResult = async (r: FileResult) => {
     setActionError(null);
     setActionNote(null);
+    setSavingId(r.entryId);
     try {
       if (Capacitor.isNativePlatform()) {
         await saveBytesNative(bytesToBase64(r.picked.bytes), r.outName);
@@ -388,6 +449,8 @@ export default function CompressTool() {
       }
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') setActionError(toFriendlyError(err).message);
+    } finally {
+      setSavingId(null);
     }
   };
 
@@ -670,12 +733,34 @@ export default function CompressTool() {
                         ? `Target ${formatFileSize(r.targetBytes ?? 0)} not reached — smallest possible is ${formatFileSize(after)}. ${ENGINE_LABEL[r.picked.engine]}.`
                         : `${ENGINE_LABEL[r.picked.engine]}.${r.targetReached ? ` Target reached (${formatFileSize(r.targetBytes ?? 0)}).` : ''}`}
                   </p>
+                  {r.attempts && r.attempts.length > 0 && (
+                    <ul className="mt-2 space-y-0.5 text-xs leading-relaxed text-ink/65">
+                      {r.attempts.map((a, i) => (
+                        <li key={i}>
+                          {a.label}: {formatFileSize(a.size)},{' '}
+                          {a.size <= (r.targetBytes ?? Number.POSITIVE_INFINITY)
+                            ? 'reached ✓'
+                            : 'not enough'}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button type="button" className={btnPrimary} onClick={() => void openResult(r)}>
-                      Open
+                    <button
+                      type="button"
+                      className={btnPrimary}
+                      disabled={savingId === r.entryId}
+                      onClick={() => void openResult(r)}
+                    >
+                      {savingId === r.entryId ? 'Saving…' : 'Open'}
                     </button>
-                    <button type="button" className={btnGhost} onClick={() => void shareResult(r)}>
-                      Share
+                    <button
+                      type="button"
+                      className={btnGhost}
+                      disabled={savingId === r.entryId}
+                      onClick={() => void shareResult(r)}
+                    >
+                      {savingId === r.entryId ? 'Saving…' : 'Share'}
                     </button>
                   </div>
                 </div>

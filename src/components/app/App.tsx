@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { tools } from '../../data/tools';
 import type { ToolDef } from '../../data/tools';
@@ -9,7 +9,14 @@ import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { applySystemBars } from '../../ui/native-chrome';
 import { runBackGuard } from '../../ui/back-guard';
-import { saveBytesNative } from '../../ui/save';
+import {
+  saveBytesNative,
+  listNativeFolder,
+  deleteNativeFile,
+  shareNativeFile,
+} from '../../ui/save';
+
+const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 
 /**
  * FileBound app shell (/app) — the installable, mobile-first face of the
@@ -305,6 +312,10 @@ const STR = {
     browseTools: 'Browse tools',
     filesMemoryNote:
       'Stored only in memory on this device. Refreshing clears this list — your files were never uploaded.',
+    filesDiskBody:
+      'Create a PDF with any tool and save it — it appears here, in the FileBound folder on this device. Never uploaded.',
+    filesDiskNote:
+      'Saved on this device in the FileBound folder (Documents). Nothing ever leaves your device.',
     downloadAgain: (name: string) => `Download ${name} again`,
     removeAria: (name: string) => `Remove ${name} from this list`,
     settingsTitle: 'Settings',
@@ -373,6 +384,10 @@ const STR = {
     browseTools: 'ٹولز دیکھیں',
     filesMemoryNote:
       'صرف اس آلے کی میموری میں محفوظ ہے۔ ریفریش کرنے سے یہ فہرست صاف ہو جائے گی — آپ کی فائلیں کبھی اپلوڈ نہیں ہوئیں۔',
+    filesDiskBody:
+      'کسی بھی ٹول سے PDF بنائیں اور محفوظ کریں — وہ یہاں، اس آلے پر FileBound فولڈر میں نظر آئے گی۔ کبھی اپ لوڈ نہیں ہوتی۔',
+    filesDiskNote:
+      'اس آلے پر FileBound فولڈر (Documents) میں محفوظ ہے۔ کوئی فائل آپ کے آلے سے باہر نہیں جاتی۔',
     downloadAgain: (name: string) => `${name} دوبارہ ڈاؤن لوڈ کریں`,
     removeAria: (name: string) => `${name} اس فہرست سے ہٹائیں`,
     settingsTitle: 'سیٹنگز',
@@ -718,12 +733,21 @@ interface FilesProps {
   lang: Lang;
   files: SavedFile[];
   totalBytes: number;
+  nativeSaved: boolean;
   onDownload: (file: SavedFile) => void;
   onRemove: (id: string) => void;
   onBrowseTools: () => void;
 }
 
-function FilesScreen({ lang, files, totalBytes, onDownload, onRemove, onBrowseTools }: FilesProps) {
+function FilesScreen({
+  lang,
+  files,
+  totalBytes,
+  nativeSaved,
+  onDownload,
+  onRemove,
+  onBrowseTools,
+}: FilesProps) {
   const t = STR[lang];
   return (
     <div>
@@ -749,7 +773,7 @@ function FilesScreen({ lang, files, totalBytes, onDownload, onRemove, onBrowseTo
           </span>
           <p className="mt-4 font-display text-xl font-semibold text-ink">{t.noFilesTitle}</p>
           <p className="mx-auto mt-1.5 max-w-[260px] text-sm leading-relaxed text-ink/60">
-            {t.noFilesBody}memory,
+            {nativeSaved ? t.filesDiskBody : t.noFilesBody}
           </p>
           <button
             type="button"
@@ -800,7 +824,7 @@ function FilesScreen({ lang, files, totalBytes, onDownload, onRemove, onBrowseTo
             className="fb-rise px-1 pt-2 text-center text-xs leading-relaxed text-ink/45"
             style={{ animationDelay: '200ms' }}
           >
-            {t.filesMemoryNote}
+            {nativeSaved ? t.filesDiskNote : t.filesMemoryNote}
           </p>
         </div>
       )}
@@ -1181,6 +1205,45 @@ export default function App() {
   const [activeToolSlug, setActiveToolSlug] = useState<string | null>(null);
   const [toolReturnTab, setToolReturnTab] = useState<TabId>('home');
   const [files, setFiles] = useState<SavedFile[]>(() => store.list());
+  const [diskFiles, setDiskFiles] = useState<SavedFile[]>([]);
+
+  /** Re-read the real FileBound folder (Documents + app-specific fallback). */
+  const refreshDiskFiles = useCallback(async () => {
+    if (!isNativeApp()) return;
+    try {
+      const list = await listNativeFolder();
+      setDiskFiles(
+        list.map((f) => ({
+          id: `disk-${f.directory}-${f.name}`,
+          name: f.name,
+          type: f.name.toLowerCase().endsWith('.pdf')
+            ? 'application/pdf'
+            : 'application/octet-stream',
+          size: f.size,
+          createdAt: f.createdAt,
+          blob: null,
+          native: { directory: f.directory, uri: f.uri },
+        })),
+      );
+    } catch {
+      /* keep the previous list */
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshDiskFiles();
+  }, [refreshDiskFiles]);
+
+  useEffect(() => {
+    if (tab === 'files') void refreshDiskFiles();
+  }, [tab, refreshDiskFiles]);
+
+  /** Disk files first; in-memory session files not already on disk merge in. */
+  const mergedFiles = useMemo(() => {
+    const diskNames = new Set(diskFiles.map((f) => f.name));
+    const memoryOnly = files.filter((f) => !diskNames.has(f.name));
+    return [...diskFiles, ...memoryOnly].sort((a, b) => b.createdAt - a.createdAt);
+  }, [diskFiles, files]);
   const [toast, setToast] = useState<{
     id: number;
     name: string;
@@ -1456,8 +1519,22 @@ export default function App() {
       // Save on-device instead — never overwriting an existing file —
       // then offer the share sheet. A failure is shown, not hidden.
       try {
+        if (file.native) {
+          // Already saved on disk — open the share sheet for the real
+          // file instead of writing another copy.
+          await shareNativeFile({
+            name: file.name,
+            size: file.size,
+            createdAt: file.createdAt,
+            directory: file.native.directory,
+            uri: file.native.uri,
+          });
+          return;
+        }
+        if (!file.blob) return;
         const data = await blobToBase64(file.blob);
         const saved = await saveBytesNative(data, file.name);
+        void refreshDiskFiles();
         setToast({
           id: Date.now(),
           name: saved.name,
@@ -1478,6 +1555,7 @@ export default function App() {
         return;
       }
     }
+    if (!file.blob) return;
     const url = URL.createObjectURL(file.blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1489,7 +1567,18 @@ export default function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
 
-  const totalBytes = useMemo(() => files.reduce((sum, f) => sum + f.size, 0), [files]);
+  const totalBytes = useMemo(() => mergedFiles.reduce((sum, f) => sum + f.size, 0), [mergedFiles]);
+
+  const removeFile = (id: string) => {
+    const target = mergedFiles.find((f) => f.id === id);
+    if (target?.native) {
+      void deleteNativeFile(target.name, target.native.directory)
+        .catch(() => undefined)
+        .then(() => refreshDiskFiles());
+      return;
+    }
+    store.remove(id);
+  };
 
   return (
     <div
@@ -1549,7 +1638,7 @@ export default function App() {
           ) : tab === 'home' ? (
             <HomeScreen
               lang={lang}
-              files={files}
+              files={mergedFiles}
               online={online}
               installed={installed}
               installAvailable={installPrompt !== null}
@@ -1562,10 +1651,11 @@ export default function App() {
           ) : tab === 'files' ? (
             <FilesScreen
               lang={lang}
-              files={files}
+              files={mergedFiles}
               totalBytes={totalBytes}
+              nativeSaved={isNativeApp()}
               onDownload={downloadSaved}
-              onRemove={(id) => store.remove(id)}
+              onRemove={removeFile}
               onBrowseTools={() => goTab('tools')}
             />
           ) : (

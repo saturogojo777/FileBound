@@ -1,11 +1,13 @@
 /**
- * In-memory store for files created inside the FileBound app.
+ * Store for files created inside the FileBound app.
  *
- * The app captures downloads the user explicitly makes (via the tools'
- * download links) and keeps a copy in memory only, so the Files tab can
- * list and re-download them during this session. Nothing is persisted to
- * disk or storage, nothing leaves the device, and a page refresh clears
- * the list — matching FileBound's privacy story.
+ * Two kinds of entries share the SavedFile shape:
+ *  - in-memory copies captured from the tools' download links (web):
+ *    kept only for this session, a page refresh clears them;
+ *  - native disk files (Android): listed from the real FileBound folder
+ *    in Documents via Filesystem readdir (see src/ui/save.ts), so saves
+ *    survive restarts. These carry `native` metadata and no blob.
+ * Nothing is ever uploaded — everything stays on this device.
  */
 
 export interface SavedFileInput {
@@ -20,7 +22,10 @@ export interface SavedFile {
   type: string;
   size: number;
   createdAt: number;
-  blob: Blob;
+  /** Present for in-memory (web session) files; null for disk files. */
+  blob: Blob | null;
+  /** Present for files read from the native FileBound folder. */
+  native?: { directory: 'Documents' | 'External'; uri?: string };
 }
 
 export const MAX_SAVED_FILES = 20;

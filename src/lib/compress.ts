@@ -244,6 +244,42 @@ export interface TargetResult {
   attempts: TargetAttempt[];
 }
 
+/** A ladder rung the engine is about to execute (progress UI). */
+export interface RungInfo {
+  /** Index into TARGET_LADDER. */
+  index: number;
+  /** Total rungs in the ladder. */
+  total: number;
+  label: string;
+}
+
+/**
+ * Best-case output size of each rung relative to the first (eBook) rung,
+ * measured on 1/5/20 MB noise-image PDFs (six files, real Ghostscript):
+ * even in the most favourable observed case a rung never shrank below
+ * these fractions of the eBook size. After the first rung is measured,
+ * any later rung whose BEST case still exceeds the target cannot
+ * possibly fit, so the ladder may jump straight to the first rung that
+ * could fit. Measured sizes are non-monotonic across rungs (the 45dpi
+ * rung often produces the largest output), which is exactly why the jump uses
+ * best-case bounds rather than averages.
+ */
+const RUNG_BEST_CASE_RATIO = [1, 0.07, 0.077, 0.19, 0.095, 0.054];
+
+/**
+ * Next rung index to execute after measuring rung `fromIndex` at
+ * `measuredSize` bytes against `targetBytes`. Returns the first later
+ * rung that could fit even in its best observed case; if none could,
+ * goes straight to the strongest rung (the smallest candidate decides
+ * the result either way, so intermediate rungs add only time).
+ */
+export function planNextRung(fromIndex: number, measuredSize: number, targetBytes: number): number {
+  for (let j = fromIndex + 1; j < TARGET_LADDER.length; j++) {
+    if (RUNG_BEST_CASE_RATIO[j] * measuredSize <= targetBytes) return j;
+  }
+  return TARGET_LADDER.length - 1;
+}
+
 /**
  * Compress toward a target byte size: walk TARGET_LADDER from best
  * quality down and stop at the first rung that fits. If no rung fits,
@@ -260,6 +296,7 @@ export async function compressToTarget(
   opts: {
     onAttempt?: (attempt: TargetAttempt) => void;
     onPage?: (page: number) => void;
+    onRung?: (rung: RungInfo) => void;
     isCancelled?: () => boolean;
   } = {},
 ): Promise<TargetResult> {
@@ -281,15 +318,25 @@ export async function compressToTarget(
   }
   const attempts: TargetAttempt[] = [];
   const candidates: { bytes: Uint8Array; engine: SmallerResult['engine'] }[] = [];
-  for (const variant of TARGET_LADDER) {
+  let nextIndex = 0;
+  let planned = false;
+  while (nextIndex < TARGET_LADDER.length) {
+    const index = nextIndex;
+    const variant = TARGET_LADDER[index];
     if (opts.isCancelled?.()) {
       throw new FileBoundError('CANCELLED', 'Compression cancelled.');
     }
+    opts.onRung?.({
+      index,
+      total: TARGET_LADDER.length,
+      label: variantLabel(variant),
+    });
     let out: Uint8Array;
     try {
       out = await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount, opts);
     } catch {
       // A failed rung (exotic input) must not abort the whole ladder.
+      nextIndex = index + 1;
       continue;
     }
     const attempt: TargetAttempt = { label: variantLabel(variant), size: out.byteLength };
@@ -298,6 +345,15 @@ export async function compressToTarget(
     opts.onAttempt?.(attempt);
     if (out.byteLength <= targetBytes) {
       return { bytes: out, reached: true, engine: 'ghostscript', attempts };
+    }
+    if (!planned) {
+      // First measurement in hand: jump past rungs that cannot fit even
+      // in their best observed case (see planNextRung). One-shot — after
+      // the jump the ladder walks sequentially again.
+      planned = true;
+      nextIndex = planNextRung(index, out.byteLength, targetBytes);
+    } else {
+      nextIndex = index + 1;
     }
   }
   try {

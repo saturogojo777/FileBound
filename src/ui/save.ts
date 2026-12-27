@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 
 /** Bytes → base64 for Filesystem.writeFile, chunked to avoid arg limits. */
@@ -121,4 +122,77 @@ export async function saveBytesNative(dataBase64: string, name: string): Promise
   }
   const detail = lastError instanceof Error ? lastError.message : String(lastError ?? '');
   throw new Error(`Could not save the file on this device.${detail ? ` (${detail})` : ''}`);
+}
+
+export interface NativeFolderFile {
+  name: string;
+  size: number;
+  createdAt: number;
+  directory: 'Documents' | 'External';
+  uri?: string;
+}
+
+/**
+ * List the real saved files in the FileBound folders (Documents first,
+ * then the app-specific fallback) via readdir. Returns [] on web and
+ * when a folder does not exist yet. This is what makes native saves
+ * show up in the Files tab across app restarts.
+ */
+export async function listNativeFolder(): Promise<NativeFolderFile[]> {
+  if (!Capacitor.isNativePlatform()) return [];
+  const targets = [
+    { dir: Directory.Documents, label: 'Documents' as const },
+    { dir: Directory.External, label: 'External' as const },
+  ];
+  const out: NativeFolderFile[] = [];
+  for (const t of targets) {
+    try {
+      const res = await Filesystem.readdir({ path: 'FileBound', directory: t.dir });
+      for (const f of res.files) {
+        if (f.type !== 'file') continue;
+        out.push({
+          name: f.name,
+          size: f.size ?? 0,
+          createdAt: typeof f.ctime === 'number' && f.ctime > 0 ? f.ctime : Date.now(),
+          directory: t.label,
+          uri: f.uri,
+        });
+      }
+    } catch {
+      /* folder not created yet — nothing saved there so far */
+    }
+  }
+  return out;
+}
+
+/** Delete a saved file from its folder (Files tab remove action). */
+export async function deleteNativeFile(
+  name: string,
+  directory: 'Documents' | 'External',
+): Promise<void> {
+  await Filesystem.deleteFile({
+    path: `FileBound/${name}`,
+    directory: directory === 'Documents' ? Directory.Documents : Directory.External,
+  });
+}
+
+/**
+ * Share/open a file that is already on disk: hand its URI to the share
+ * sheet directly (no duplicate copy). Falls back to a fresh unique save
+ * when no URI is available. A dismissed sheet resolves silently.
+ */
+export async function shareNativeFile(file: NativeFolderFile): Promise<void> {
+  if (file.uri) {
+    try {
+      await Share.share({ title: file.name, url: file.uri });
+    } catch {
+      /* share sheet dismissed */
+    }
+    return;
+  }
+  const read = await Filesystem.readFile({
+    path: `FileBound/${file.name}`,
+    directory: file.directory === 'Documents' ? Directory.Documents : Directory.External,
+  });
+  await saveBytesNative(read.data as string, file.name);
 }
