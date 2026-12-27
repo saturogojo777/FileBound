@@ -255,7 +255,7 @@ export default function OrganizeTool() {
       <DropArea
         accept=".pdf,application/pdf"
         onFiles={(f) => void onFiles(f)}
-        title="Drop a PDF to arrange its pages"
+        title="Tap to select PDF"
         hint="Drag tiles to reorder. Rotate the strays, delete the blanks, extract a selection."
         disabled={busy}
       />

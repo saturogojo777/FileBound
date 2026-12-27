@@ -107,14 +107,34 @@ export async function initGhostscriptNode(): Promise<GsModuleLike> {
     opts: never,
   ) => Promise<GsModuleLike>;
   const wasmBytes = readFileSync(join(gsDir, 'gs.wasm'));
-  return initGs({
+  let mod: GsModuleLike | null = null;
+  // Mirror the browser worker: the glue binds console.log once at factory
+  // call time, so patch it first and forward "Page N" lines (printed per
+  // page with -dQUIET off) to the module's progress hook.
+  const originalLog = console.log;
+  console.log = (...args: unknown[]) => {
+    const text = args.map(String).join(' ');
+    const m = /^Page (\d+)$/.exec(text.trim());
+    if (m) mod?.onProgressPage?.(Number(m[1]));
+    originalLog.apply(console, args);
+  };
+  const promise = initGs({
     instantiateWasm(imports: never, success: (i: unknown, m: unknown) => void) {
       void WebAssembly.instantiate(wasmBytes, imports as never).then((r) =>
         success(r.instance, r.module),
       );
       return {};
     },
-    print: () => {},
-    printErr: () => {},
   } as never);
+  return promise.then(
+    (resolved) => {
+      mod = resolved;
+      console.log = originalLog;
+      return resolved;
+    },
+    (err: unknown) => {
+      console.log = originalLog;
+      throw err;
+    },
+  );
 }

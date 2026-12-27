@@ -150,7 +150,9 @@ export default function ProtectTool() {
       <DropArea
         accept=".pdf,application/pdf"
         onFiles={(f) => void onFiles(f)}
-        title={mode === 'protect' ? 'Drop a PDF to protect' : 'Drop a password-protected PDF'}
+        title={
+          mode === 'protect' ? 'Tap to select PDF to protect' : 'Tap to select a protected PDF'
+        }
         hint={
           mode === 'protect'
             ? 'It will need the open password to be viewed — AES-256 encryption.'

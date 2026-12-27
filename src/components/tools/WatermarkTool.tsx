@@ -202,7 +202,7 @@ export default function WatermarkTool() {
       <DropArea
         accept=".pdf,application/pdf"
         onFiles={(f) => void onFiles(f)}
-        title="Drop a PDF to watermark"
+        title="Tap to select PDF"
         hint="The stamp goes on every page unless you choose otherwise."
         disabled={busy}
       />

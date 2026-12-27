@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#22505A"/>
-  <rect x="150" y="176" width="218" height="248" rx="24" fill="#193E46"/>
-  <rect x="196" y="120" width="218" height="248" rx="24" fill="#FBFAF6"/>
-  <text x="305" y="281" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="150" font-weight="700" fill="#22505A">F</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="FileBound">
+  <rect x="20.48" y="20.48" width="471.04" height="471.04" rx="112.64" fill="#22505A"/>
+  <rect x="120" y="91.5" width="184" height="225" rx="26" fill="#193E46"/>
+  <rect x="172" y="153.5" width="184" height="225" rx="26" fill="#FBFAF6"/>
+  <path d="M200.63 182.02 H328.54 V206.57 H234.22 V249.2 H302.7 V271.17 H234.22 V328.02 H245.85 V349.98 H195.46 V328.02 H205.8 V206.57 H200.63 Z" fill="#22505A"/>
 </svg>

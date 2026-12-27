@@ -71,6 +71,29 @@ describe('compressWithGhostscript (real Ghostscript-WASM)', () => {
   });
 });
 
+describe('onPage progress (real Ghostscript-WASM)', () => {
+  it('reports every page during a preset run', async () => {
+    const input = await makeNoiseImagePdf(3, 800, 1000);
+    const pages: number[] = [];
+    const out = await compressWithGhostscript(input, 'screen', initGhostscriptNode, {
+      onPage: (p) => pages.push(p),
+    });
+    expect(out.byteLength).toBeGreaterThan(0);
+    expect(pages).toEqual([1, 2, 3]);
+  }, 120_000);
+
+  it('reports pages during target-size ladder runs', async () => {
+    const input = await makeNoiseImagePdf(2, 800, 1000);
+    const pages: number[] = [];
+    const res = await compressToTarget(input, 5 * 1024, initGhostscriptNode, {
+      onPage: (p) => pages.push(p),
+    });
+    expect(res.attempts.length).toBeGreaterThan(0);
+    expect(pages.length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...pages)).toBe(2);
+  }, 180_000);
+});
+
 describe('pickSmaller (pure)', () => {
   it('returns the smaller candidate and the original on ties', () => {
     const original = new Uint8Array(10);

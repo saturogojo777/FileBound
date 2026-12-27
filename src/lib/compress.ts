@@ -61,6 +61,8 @@ export interface GsModuleLike {
     unlink?(path: string): void;
   };
   callMain(args: string[]): void;
+  /** Optional: invoked with each `Page N` line Ghostscript prints. */
+  onProgressPage?: (page: number) => void;
 }
 
 export type GsInitFactory = () => Promise<GsModuleLike>;
@@ -116,9 +118,23 @@ async function runGhostscriptWithModule(
   bytes: Uint8Array,
   variant: GsVariant,
   expectedPages: number | null,
+  opts: { onPage?: (page: number) => void } = {},
 ): Promise<Uint8Array> {
   gs.FS.writeFile('/input.pdf', new Uint8Array(bytes));
-  gs.callMain(buildGhostscriptArgs(variant));
+  const args = buildGhostscriptArgs(variant);
+  if (opts.onPage) {
+    // -dQUIET suppresses the "Page N" lines; with a hook, let them print
+    // and translate each into a progress event. Pure-stdout path only.
+    const prev = gs.onProgressPage;
+    gs.onProgressPage = opts.onPage;
+    try {
+      gs.callMain(args.filter((a) => a !== '-dQUIET'));
+    } finally {
+      gs.onProgressPage = prev;
+    }
+  } else {
+    gs.callMain(args);
+  }
   const out = gs.FS.readFile('/output.pdf');
   if (!out || out.byteLength === 0) {
     throw new Error('Ghostscript produced no output.');
@@ -147,6 +163,7 @@ export async function compressWithGhostscript(
   bytes: Uint8Array,
   quality: GsQuality | GsVariant,
   initGs: GsInitFactory,
+  opts: { onPage?: (page: number) => void; totalPages?: number } = {},
 ): Promise<Uint8Array> {
   const probe = await probePdf(bytes);
   if (probe.needsPassword) {
@@ -163,7 +180,7 @@ export async function compressWithGhostscript(
     );
   }
   try {
-    return await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount);
+    return await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount, opts);
   } catch (err) {
     if (err instanceof FileBoundError) throw err;
     throw new FileBoundError(
@@ -240,7 +257,11 @@ export async function compressToTarget(
   bytes: Uint8Array,
   targetBytes: number,
   initGs: GsInitFactory,
-  opts: { onAttempt?: (attempt: TargetAttempt) => void; isCancelled?: () => boolean } = {},
+  opts: {
+    onAttempt?: (attempt: TargetAttempt) => void;
+    onPage?: (page: number) => void;
+    isCancelled?: () => boolean;
+  } = {},
 ): Promise<TargetResult> {
   const probe = await probePdf(bytes);
   if (probe.needsPassword) {
@@ -266,7 +287,7 @@ export async function compressToTarget(
     }
     let out: Uint8Array;
     try {
-      out = await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount);
+      out = await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount, opts);
     } catch {
       // A failed rung (exotic input) must not abort the whole ladder.
       continue;

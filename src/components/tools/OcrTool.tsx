@@ -182,7 +182,7 @@ export default function OcrTool() {
       <DropArea
         accept=".pdf,application/pdf"
         onFiles={(f) => void onFiles(f)}
-        title="Drop a scanned PDF to OCR"
+        title="Tap to select PDF"
         hint="English recognition at launch. Pages are processed one by one, on this device."
         disabled={busy}
       />

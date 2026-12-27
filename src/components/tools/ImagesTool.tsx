@@ -198,7 +198,7 @@ export default function ImagesTool() {
         accept="image/png,image/jpeg,image/webp,image/gif,image/*"
         multiple
         onFiles={(f) => void onFiles(f)}
-        title="Drop images to turn into a PDF"
+        title="Tap to select images"
         hint="JPG and PNG embed at full quality. WebP/GIF are converted in your browser first."
         disabled={busy}
       />

@@ -113,7 +113,7 @@ export default function MergeTool() {
         accept=".pdf,application/pdf"
         multiple
         onFiles={(f) => void onFiles(f)}
-        title="Drop PDFs to merge"
+        title="Tap to select PDFs"
         hint="Add as many as you like — the order below is the order in the merged file."
         disabled={busy}
       />

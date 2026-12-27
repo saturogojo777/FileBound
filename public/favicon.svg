@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect x="6" y="10" width="42" height="48" rx="5" fill="#22505A"/>
-  <rect x="16" y="4" width="42" height="48" rx="5" fill="#FBFAF6" stroke="#22505A" stroke-width="3"/>
-  <text x="37" y="38" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="27" font-weight="700" fill="#22505A">F</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="FileBound">
+  <rect x="20.48" y="20.48" width="471.04" height="471.04" rx="112.64" fill="#22505A"/>
+  <rect x="120" y="91.5" width="184" height="225" rx="26" fill="#193E46"/>
+  <rect x="172" y="153.5" width="184" height="225" rx="26" fill="#FBFAF6"/>
+  <path d="M200.63 182.02 H328.54 V206.57 H234.22 V249.2 H302.7 V271.17 H234.22 V328.02 H245.85 V349.98 H195.46 V328.02 H205.8 V206.57 H200.63 Z" fill="#22505A"/>
 </svg>

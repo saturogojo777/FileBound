@@ -1,22 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   GS_QUALITIES,
   GS_QUALITY_INFO,
   formatFileSize,
   outputPdfName,
+  toFriendlyError,
   pickSmaller,
   repackLossless,
 } from '../../lib';
 import type { GsQuality, SmallerResult, TargetAttempt } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
 import { downloadBytes, makePdfEntry, zipFiles } from '../../ui/files';
+import { saveBytesNative, bytesToBase64 } from '../../ui/save';
+import { setKeepScreenOn } from '../../ui/native-chrome';
 import {
   DropArea,
   EntryRow,
   ErrorBox,
   Eyebrow,
+  ProcessingProgress,
+  ProcessingScreen,
   SizeNotice,
-  Spinner,
   btnGhost,
   btnPrimary,
   hintClass,
@@ -28,7 +33,7 @@ import {
 
 // Vite ?worker: builds src/workers/compress.worker.ts into a separate
 // chunk, loaded only when compression actually runs. The 16 MB
-// Ghostscript engine inside it downloads once, on first use.
+// The compression engine ships inside the app — nothing downloads.
 import CompressWorker from '../../workers/compress.worker.ts?worker';
 
 interface FileResult {
@@ -49,7 +54,7 @@ interface WorkerOutcome {
 
 const ENGINE_LABEL: Record<SmallerResult['engine'], string> = {
   original: 'Already optimal — keeping your original file',
-  ghostscript: 'Recompressed with Ghostscript',
+  ghostscript: 'Images recompressed',
   repack: 'Losslessly repacked',
 };
 
@@ -71,10 +76,20 @@ export default function CompressTool() {
   const [mode, setMode] = useState<'quality' | 'target'>('quality');
   const [targetValue, setTargetValue] = useState('10');
   const [targetUnit, setTargetUnit] = useState<'MB' | 'KB'>('MB');
-  const [progressAttempt, setProgressAttempt] = useState<TargetAttempt | null>(null);
   const cancelledRef = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [currentName, setCurrentName] = useState<string | null>(null);
+  const [runPhase, setRunPhase] = useState<'idle' | 'working' | 'done' | 'error'>('idle');
+  const [runId, setRunId] = useState(0);
+  const [runProgress, setRunProgress] = useState<{
+    fileName: string;
+    fileSize: number;
+    stepLabel: string;
+    fraction: number | null;
+    detail: string | null;
+  } | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [actionNote, setActionNote] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [results, setResults] = useState<Record<string, FileResult>>({});
   const workerRef = useRef<Worker | null>(null);
@@ -85,6 +100,7 @@ export default function CompressTool() {
         resolve: (o: WorkerOutcome) => void;
         reject: (e: Error) => void;
         onAttempt?: (a: TargetAttempt) => void;
+        onPage?: (page: number, total: number | null) => void;
       }
     >(),
   );
@@ -103,6 +119,7 @@ export default function CompressTool() {
     !isSizeBlocked(totalBytes) &&
     !busy &&
     (mode === 'quality' || targetBytes !== null);
+  const underTarget = targetBytes !== null ? compressible.filter((e) => e.size <= targetBytes) : [];
 
   const getWorker = (): Worker => {
     if (!workerRef.current) {
@@ -110,21 +127,39 @@ export default function CompressTool() {
       worker.onmessage = (
         event: MessageEvent<{
           id: string;
-          type?: 'attempt' | 'result' | 'error';
+          type?: 'attempt' | 'result' | 'error' | 'page';
           result?: ArrayBuffer;
           error?: string;
           label?: string;
           size?: number;
+          page?: number;
+          total?: number | null;
           reached?: boolean;
           engine?: SmallerResult['engine'];
           attempts?: TargetAttempt[];
         }>,
       ) => {
-        const { id, type, result, error: msg, label, size, reached, engine, attempts } = event.data;
+        const {
+          id,
+          type,
+          result,
+          error: msg,
+          label,
+          size,
+          page,
+          total,
+          reached,
+          engine,
+          attempts,
+        } = event.data;
         const pending = pendingRef.current.get(id);
         if (!pending) return;
         if (type === 'attempt') {
           pending.onAttempt?.({ label: label ?? '', size: size ?? 0 });
+          return;
+        }
+        if (type === 'page') {
+          pending.onPage?.(page ?? 0, total ?? null);
           return;
         }
         pendingRef.current.delete(id);
@@ -149,15 +184,18 @@ export default function CompressTool() {
     entry: PdfEntry,
     request: { kind: 'preset'; quality: GsQuality } | { kind: 'target'; targetBytes: number },
     onAttempt?: (a: TargetAttempt) => void,
+    onPage?: (page: number, total: number | null) => void,
   ): Promise<WorkerOutcome> => {
     const worker = getWorker();
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     // Transfer a copy: the caller's buffer must stay alive for download.
     const copy = entry.bytes.slice(0);
     const promise = new Promise<WorkerOutcome>((resolve, reject) => {
-      pendingRef.current.set(id, { resolve, reject, onAttempt });
+      pendingRef.current.set(id, { resolve, reject, onAttempt, onPage });
     });
-    worker.postMessage({ id, ...request, pdfData: copy.buffer }, [copy.buffer as ArrayBuffer]);
+    worker.postMessage({ id, ...request, pdfData: copy.buffer, totalPages: entry.pageCount }, [
+      copy.buffer as ArrayBuffer,
+    ]);
     return promise;
   };
 
@@ -183,6 +221,17 @@ export default function CompressTool() {
     setError(null);
     setResults({});
     const made = await Promise.all(files.map((f) => makePdfEntry(f)));
+    if (entries.length === 0 && made.length > 0) {
+      // Sensible starting unit: KB for small files, MB for big ones.
+      const total = made.reduce((sum, e) => sum + e.size, 0);
+      if (total < 5 * 1024 * 1024) {
+        setTargetUnit('KB');
+        setTargetValue('500');
+      } else {
+        setTargetUnit('MB');
+        setTargetValue('10');
+      }
+    }
     setEntries((prev) => [...prev, ...made]);
   };
 
@@ -200,17 +249,51 @@ export default function CompressTool() {
     setBusy(true);
     setError(null);
     setResults({});
-    setProgressAttempt(null);
+    setRunError(null);
+    setActionNote(null);
+    setActionError(null);
+    setRunId((v) => v + 1);
+    setRunPhase('working');
+    void setKeepScreenOn(true);
+    let completed = 0;
     try {
+      let index = 0;
       for (const entry of compressible) {
         if (cancelledRef.current) break;
-        setCurrentName(entry.name);
+        index += 1;
+        const batch = compressible.length > 1 ? `File ${index} of ${compressible.length} · ` : '';
+        const prog = {
+          label: mode === 'target' ? 'Compressing toward target size…' : 'Repacking losslessly…',
+          fraction: null as number | null,
+          detail: null as string | null,
+        };
+        const push = () =>
+          setRunProgress({
+            fileName: entry.name,
+            fileSize: entry.size,
+            stepLabel: `${batch}${prog.label}`,
+            fraction: prog.fraction,
+            detail: prog.detail,
+          });
+        push();
+        const onPage = (page: number, total: number | null) => {
+          prog.label = total
+            ? `Compressing — page ${page} of ${total}`
+            : `Compressing — page ${page}`;
+          prog.fraction = total && total > 0 ? Math.min(1, page / total) : null;
+          push();
+        };
+        const onAttempt = (a: TargetAttempt) => {
+          prog.detail = `${a.label} → ${formatFileSize(a.size)} (target ${formatFileSize(targetBytes ?? 0)})`;
+          push();
+        };
         if (mode === 'target') {
           // Ladder runs inside the worker; each rung reports progress.
           const outcome = await callWorker(
             entry,
             { kind: 'target', targetBytes: targetBytes ?? 0 },
-            (a) => setProgressAttempt(a),
+            onAttempt,
+            onPage,
           );
           const picked: SmallerResult = {
             bytes: outcome.bytes,
@@ -229,6 +312,7 @@ export default function CompressTool() {
               targetBytes: targetBytes ?? undefined,
             },
           }));
+          completed += 1;
           continue;
         }
         // Tier 1: lossless repack (main thread, fast). Tier 2: Ghostscript.
@@ -238,19 +322,69 @@ export default function CompressTool() {
         } catch {
           // Repack can fail on odd files — Ghostscript may still work.
         }
-        const outcome = await callWorker(entry, { kind: 'preset', quality });
+        const outcome = await callWorker(entry, { kind: 'preset', quality }, undefined, onPage);
         candidates.push({ bytes: outcome.bytes, engine: 'ghostscript' });
         const picked = pickSmaller(entry.bytes, candidates);
         const outName =
           picked.engine === 'original' ? entry.name : outputPdfName(entry.name, quality);
         setResults((prev) => ({ ...prev, [entry.id]: { entryId: entry.id, picked, outName } }));
+        completed += 1;
       }
+      if (!cancelledRef.current && completed > 0) setRunPhase('done');
     } catch (err) {
-      if (!cancelledRef.current) setError(err);
+      if (!cancelledRef.current) {
+        setRunError(toFriendlyError(err).message);
+        setRunPhase('error');
+      }
     } finally {
       setBusy(false);
-      setCurrentName(null);
-      setProgressAttempt(null);
+      void setKeepScreenOn(false);
+      if (cancelledRef.current) setRunPhase('idle');
+    }
+  };
+
+  const cancelFromOverlay = () => {
+    cancelRun();
+    setRunPhase('idle');
+  };
+
+  /** Open a result: save on-device (native) or download (web). */
+  const openResult = async (r: FileResult) => {
+    setActionError(null);
+    setActionNote(null);
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const saved = await saveBytesNative(bytesToBase64(r.picked.bytes), r.outName);
+        setActionNote(
+          saved.directory === 'Documents'
+            ? `Saved to Documents/FileBound as ${saved.name}`
+            : `Saved in app storage (${saved.folderPath}) as ${saved.name}`,
+        );
+      } else {
+        downloadBytes(r.picked.bytes, r.outName);
+      }
+    } catch (err) {
+      setActionError(toFriendlyError(err).message);
+    }
+  };
+
+  /** Share a result via the OS sheet (native save+share, or Web Share). */
+  const shareResult = async (r: FileResult) => {
+    setActionError(null);
+    setActionNote(null);
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await saveBytesNative(bytesToBase64(r.picked.bytes), r.outName);
+        return;
+      }
+      const file = new File([r.picked.bytes], r.outName, { type: 'application/pdf' });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: r.outName });
+      } else {
+        downloadBytes(r.picked.bytes, r.outName);
+      }
+    } catch (err) {
+      if ((err as Error)?.name !== 'AbortError') setActionError(toFriendlyError(err).message);
     }
   };
 
@@ -270,8 +404,8 @@ export default function CompressTool() {
         accept=".pdf,application/pdf"
         multiple
         onFiles={(f) => void onFiles(f)}
-        title="Drop PDFs to compress"
-        hint="Real image recompression (Ghostscript), running locally in a background worker."
+        title="Tap to select PDF"
+        hint="Real image recompression, 100% on this device."
         disabled={busy}
       />
 
@@ -371,21 +505,21 @@ export default function CompressTool() {
                   <label className={labelClass} htmlFor="cmp-target">
                     Target size (per file)
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex min-w-0 items-stretch gap-2">
                     <input
                       id="cmp-target"
                       type="number"
                       min="1"
                       step="any"
                       inputMode="decimal"
-                      className={inputClass}
+                      className={`${inputClass} min-w-0 flex-1 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
                       value={targetValue}
                       disabled={busy}
                       onChange={(e) => setTargetValue(e.target.value)}
                       placeholder="10"
                     />
                     <select
-                      className={`${inputClass} w-auto shrink-0`}
+                      className="w-20 shrink-0 rounded-lg border border-rule bg-paper px-2 py-2.5 text-sm text-ink focus:border-accent focus:outline-none"
                       value={targetUnit}
                       disabled={busy}
                       aria-label="Target unit"
@@ -398,7 +532,23 @@ export default function CompressTool() {
                   <p className={hintClass}>
                     FileBound tries progressively lower image resolutions until the file fits — or
                     tells you the smallest size it can reach.
-                    {targetBytes !== null && ` Target: ${formatFileSize(targetBytes)} per file.`}
+                    {targetBytes !== null && (
+                      <>
+                        {' '}
+                        Target: <strong className="text-ink">
+                          {formatFileSize(targetBytes)}
+                        </strong>{' '}
+                        per file.
+                      </>
+                    )}
+                    {targetBytes !== null && underTarget.length > 0 && (
+                      <>
+                        {' '}
+                        {underTarget.length === compressible.length
+                          ? `All selected ${compressible.length === 1 ? 'file is' : 'files are'} already under ${formatFileSize(targetBytes)} — no compression needed, ${compressible.length === 1 ? 'it stays' : 'they stay'} as-is.`
+                          : `${underTarget.length} of ${compressible.length} files already under ${formatFileSize(targetBytes)} — those stay as-is.`}
+                      </>
+                    )}
                   </p>
                 </div>
               ) : (
@@ -435,7 +585,7 @@ export default function CompressTool() {
                     })}
                   </div>
                   <p className={hintClass}>
-                    The compression engine (~16 MB) downloads once on first use, then works offline.
+                    Everything runs on this device — nothing downloads and nothing is uploaded.
                     Large files may take a minute — the page stays responsive meanwhile.
                     {skippedLocked > 0 &&
                       ` ${skippedLocked} password-protected ${skippedLocked === 1 ? 'file was' : 'files were'} skipped.`}
@@ -454,23 +604,8 @@ export default function CompressTool() {
                 disabled={!canRun}
                 onClick={() => void run()}
               >
-                {busy ? (
-                  <Spinner
-                    label={`Compressing ${currentName ?? '…'} (${doneCount}/${compressible.length})${
-                      progressAttempt && mode === 'target'
-                        ? ` · ${progressAttempt.label} → ${formatFileSize(progressAttempt.size)} (target ${formatFileSize(targetBytes ?? 0)})`
-                        : ''
-                    }`}
-                  />
-                ) : (
-                  'Compress'
-                )}
+                Compress
               </button>
-              {busy && (
-                <button type="button" className={btnGhost} onClick={cancelRun}>
-                  Cancel
-                </button>
-              )}
               {doneCount >= 2 && !busy && (
                 <button type="button" className={btnGhost} onClick={() => void downloadAllZip()}>
                   ↓ Download all (.zip)
@@ -479,6 +614,96 @@ export default function CompressTool() {
             </div>
           </div>
         </section>
+      )}
+
+      {runPhase === 'working' && runProgress && (
+        <ProcessingProgress
+          key={runId}
+          fileName={runProgress.fileName}
+          fileSize={formatFileSize(runProgress.fileSize)}
+          stepLabel={runProgress.stepLabel}
+          fraction={runProgress.fraction}
+          detail={runProgress.detail}
+          onCancel={cancelFromOverlay}
+        />
+      )}
+
+      {runPhase === 'done' && (
+        <ProcessingScreen
+          heading={entries.length === 1 ? 'Compression complete' : 'All done'}
+          footer={
+            <>
+              {doneCount >= 2 && (
+                <button type="button" className={btnGhost} onClick={() => void downloadAllZip()}>
+                  ↓ Download all (.zip)
+                </button>
+              )}
+              <button type="button" className={btnPrimary} onClick={() => setRunPhase('idle')}>
+                Done
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            {entries.map((entry) => {
+              const r = results[entry.id];
+              if (!r) return null;
+              const after = r.picked.bytes.byteLength;
+              const unchanged = r.picked.engine === 'original';
+              return (
+                <div key={entry.id} className="rounded-2xl border border-rule bg-card p-4">
+                  <p className="font-medium break-all text-ink [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden">
+                    {r.outName}
+                  </p>
+                  <p className="mt-1.5 text-sm text-ink/70">
+                    {formatFileSize(entry.size)} →{' '}
+                    <strong className="text-ink">{formatFileSize(after)}</strong>
+                    {!unchanged && <> · {pctOf(entry.size, after)} saved</>}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-ink/60">
+                    {unchanged
+                      ? "Couldn't make this file any smaller — the original is unchanged."
+                      : r.targetReached === false
+                        ? `Target ${formatFileSize(r.targetBytes ?? 0)} not reached — smallest possible is ${formatFileSize(after)}. ${ENGINE_LABEL[r.picked.engine]}.`
+                        : `${ENGINE_LABEL[r.picked.engine]}.${r.targetReached ? ` Target reached (${formatFileSize(r.targetBytes ?? 0)}).` : ''}`}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" className={btnPrimary} onClick={() => void openResult(r)}>
+                      Open
+                    </button>
+                    <button type="button" className={btnGhost} onClick={() => void shareResult(r)}>
+                      Share
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {actionNote && <p className="mt-4 text-center text-sm text-success">{actionNote}</p>}
+          {actionError && (
+            <p className="mt-4 text-center text-sm font-medium text-brick">{actionError}</p>
+          )}
+        </ProcessingScreen>
+      )}
+
+      {runPhase === 'error' && (
+        <ProcessingScreen
+          heading="Compression failed"
+          footer={
+            <>
+              <button type="button" className={btnPrimary} onClick={() => void run()}>
+                Retry
+              </button>
+              <button type="button" className={btnGhost} onClick={() => setRunPhase('idle')}>
+                Close
+              </button>
+            </>
+          }
+        >
+          <p className="text-center text-[15px] leading-relaxed text-ink/75">
+            {runError ?? 'Something went wrong while compressing.'}
+          </p>
+        </ProcessingScreen>
       )}
     </div>
   );

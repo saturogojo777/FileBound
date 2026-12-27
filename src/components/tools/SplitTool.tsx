@@ -141,7 +141,7 @@ export default function SplitTool() {
       <DropArea
         accept=".pdf,application/pdf"
         onFiles={(f) => void onFiles(f)}
-        title="Drop a PDF to split"
+        title="Tap to select PDF"
         hint="One file at a time here — split it into as many pieces as you need."
         disabled={busy}
       />

@@ -7,7 +7,8 @@ import { SavedFilesStore } from '../../lib/files-store';
 import type { SavedFile } from '../../lib/files-store';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
-import { StatusBar, Style } from '@capacitor/status-bar';
+import { applySystemBars } from '../../ui/native-chrome';
+import { runBackGuard } from '../../ui/back-guard';
 import { saveBytesNative } from '../../ui/save';
 
 /**
@@ -672,7 +673,9 @@ function HomeScreen({
                   className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brick text-[9px] font-bold tracking-wide text-white"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-ink">{file.name}</p>
+                  <p className="text-sm font-semibold break-all [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden text-ink">
+                    {file.name}
+                  </p>
                   <p className="text-xs text-ink/55">
                     {formatFileSize(file.size)} · {timeAgo(file.createdAt)}
                   </p>
@@ -768,7 +771,9 @@ function FilesScreen({ lang, files, totalBytes, onDownload, onRemove, onBrowseTo
             >
               <FileBadge file={file} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-semibold text-ink">{file.name}</p>
+                <p className="text-[15px] font-semibold break-all [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden text-ink">
+                  {file.name}
+                </p>
                 <p className="text-[13px] text-ink/55">
                   {formatFileSize(file.size)} · {timeAgo(file.createdAt)}
                 </p>
@@ -1182,7 +1187,9 @@ export default function App() {
     error?: string;
     detail?: string;
   } | null>(null);
-  const [splashPhase, setSplashPhase] = useState<'show' | 'hide' | 'gone'>('show');
+  const [splashPhase, setSplashPhase] = useState<'show' | 'hide' | 'gone'>(() =>
+    Capacitor.isNativePlatform() ? 'gone' : 'show',
+  );
   const [reduceMotion, setReduceMotion] = useState(false);
   const [lang, setLang] = useState<Lang>('en');
   const [themeDark, setThemeDark] = useState(false);
@@ -1233,12 +1240,15 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  /* splash intro: logo + wordmark, then fade into Home */
+  /* Splash: on native the OS splash screen is the ONLY splash (no
+     second branded hold). On web a short intro shows the logo+wordmark
+     while fonts settle, then fades quickly. */
   useEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const hold = reduced ? 200 : 1050;
+    const hold = reduced ? 120 : 450;
     const t1 = window.setTimeout(() => setSplashPhase('hide'), hold);
-    const t2 = window.setTimeout(() => setSplashPhase('gone'), hold + 500);
+    const t2 = window.setTimeout(() => setSplashPhase('gone'), hold + 250);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
@@ -1274,13 +1284,9 @@ export default function App() {
     setThemeDark(document.documentElement.classList.contains('dark'));
   }, []);
 
-  /* native status bar follows the theme */
+  /* system status + navigation bars follow the theme */
   useEffect(() => {
-    if (!Capacitor.isNativePlatform()) return;
-    void StatusBar.setStyle({ style: themeDark ? Style.Light : Style.Dark }).catch(() => undefined);
-    void StatusBar.setBackgroundColor({ color: themeDark ? '#14161A' : '#F3F1EC' }).catch(
-      () => undefined,
-    );
+    applySystemBars(themeDark);
   }, [themeDark]);
 
   /* Android back button: skip splash → leave tool → home tab → exit.
@@ -1290,6 +1296,9 @@ export default function App() {
     if (!Capacitor.isNativePlatform()) return;
     let handle: { remove: () => void } | undefined;
     void NativeApp.addListener('backButton', () => {
+      // A full-screen processing view gets first claim on Back: it asks
+      // "cancel?" instead of abandoning the run.
+      if (runBackGuard()) return;
       if (splashPhase !== 'gone') {
         setSplashPhase('gone');
         return;
@@ -1492,7 +1501,7 @@ export default function App() {
         <div
           aria-hidden="true"
           onClick={() => setSplashPhase('gone')}
-          className={`absolute inset-0 z-30 grid cursor-pointer place-items-center bg-paper transition-opacity duration-500 ${
+          className={`absolute inset-0 z-30 grid cursor-pointer place-items-center bg-paper transition-opacity duration-250 ${
             splashPhase === 'hide' ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
         >
