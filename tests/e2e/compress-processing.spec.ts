@@ -56,7 +56,7 @@ test.describe('compress processing screen (device-sized)', () => {
     await expect(page.getByText('Compression complete')).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText(/24 dpi · JPEG 12:/)).toBeVisible();
     await expect(page.getByText(/eBook · 150 dpi:/)).toBeVisible();
-    await expect(page.getByText(/not enough/)).toBeVisible();
+    await expect(page.getByText(/not enough/).first()).toBeVisible();
   });
 
   test('target input row fits a 360px viewport without overlap', async ({ page }) => {

@@ -40,7 +40,6 @@ interface CompressResponse {
   page?: number;
   total?: number | null;
   index?: number;
-  label?: string;
   result?: ArrayBuffer;
   error?: string;
   reached?: boolean;
