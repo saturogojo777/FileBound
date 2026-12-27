@@ -437,6 +437,13 @@ jobs:
           # ---------- compress ----------
           COMP_RESULT="NOT TESTED"
           if [ "$PICK_OK" = "1" ]; then
+            # Deterministic preset: choose Screen (smallest) via CDP when
+            # available; otherwise the app default preset stands.
+            cdp_setup || true
+            if [ -n "$CDP_URL" ]; then
+              cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='Screen'); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
+              sleep 1
+            fi
             dump_ui /tmp/ui-pre.xml || true
             COMP_TAPPED=0
             if tap_text contains /tmp/ui-pre.xml "Compress"; then COMP_TAPPED=1; fi
@@ -540,7 +547,7 @@ jobs:
           import re,sys,os
           _f='/tmp/ui-saved.xml' if os.path.exists('/tmp/ui-saved.xml') and 'Saved to' in open('/tmp/ui-saved.xml',encoding='utf-8',errors='ignore').read() else '/tmp/ui-saved.txt'
           x=open(_f,encoding='utf-8',errors='ignore').read()
-          m=re.search(r'Saved (?:to Documents/FileBound|in app storage \([^)]*\)) as ([^\"<]+)', x)
+          m=re.search(r'Saved (?:to Documents/FileBound|in app storage \([^)]*\)) as ([^\"<\n]+)', x)
           print(m.group(1).strip() if m else '')
           ")
               record "save-open | PASS | app reported saved as '$OUT_NAME'"
@@ -573,7 +580,8 @@ jobs:
           }
           JS
               node validate.mjs "$FIX_SRC" "$PULLED" > "$EV/pdf-validation.json" 2>&1 || echo '{"error":"validation script failed"}' > "$EV/pdf-validation.json"
-              record "output-retrieve | PASS | pulled $OUT_NAME ($(stat -c%s "$PULLED") bytes); validation: $(cat "$EV/pdf-validation.json")"
+              OUT_SHA=$(sha256sum "$PULLED" | cut -d' ' -f1)
+              record "output-retrieve | PASS | pulled $OUT_NAME ($(stat -c%s "$PULLED") bytes, sha256=$OUT_SHA, identical_to_fixture=$([ "$OUT_SHA" = "$FIX_SHA" ] && echo yes || echo no)); validation: $(cat "$EV/pdf-validation.json")"
             fi
           else
             record "output-retrieve | NOT TESTED | skipped: no saved output name"
