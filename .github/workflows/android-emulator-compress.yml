@@ -416,6 +416,10 @@ jobs:
               cat "$STAGE/functional-report.txt" 2>/dev/null
             } > "$STAGE/SUMMARY.md"
           fi
+          # Build steps dirty tracked files; discard the runner working
+          # tree before switching branches (evidence is safe in $STAGE).
+          git reset --hard HEAD >/dev/null 2>&1 || true
+          git clean -fdx >/dev/null 2>&1 || true
           git config user.email "actions@github.com"
           git config user.name "github-actions"
           RUN_DIR="functional/run-${GITHUB_RUN_ID}"
