@@ -268,10 +268,14 @@ async function genSplashes() {
       ctx.fillStyle = dark ? DARK_BG : PAPER_BG;
       ctx.fillRect(0, 0, img.width, img.height);
       ctx.drawImage(tileCanvas, box.x, box.y, box.w, box.h);
-      // aapt qualifier order: orientation + density BEFORE night
-      // (drawable-night-port-xxxhdpi is rejected by aapt2).
+      // aapt2 qualifier order: orientation, then night, then density
+      // (drawable-night-port-xxxhdpi and drawable-port-xxxhdpi-night
+      // are both rejected; drawable-port-night-xxxhdpi is valid).
       const outDir = dark
-        ? join(resDir, dir === 'drawable' ? 'drawable-night' : `${dir}-night`)
+        ? join(
+            resDir,
+            dir === 'drawable' ? 'drawable-night' : dir.replace(/^(drawable-(?:port|land))-(\w+)$/, '$1-night-$2'),
+          )
         : join(resDir, dir);
       mkdirSync(outDir, { recursive: true });
       writeFileSync(join(outDir, 'splash.png'), bufferOf(canvas));
