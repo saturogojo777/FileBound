@@ -174,7 +174,7 @@ jobs:
           # ---------- emulator boot ----------
           T0=$(now)
           adb kill-server >/dev/null 2>&1 || true
-          avdmanager create avd -n "$AVD_NAME" -k "system-images;android-${API_LEVEL};default;x86_64" -d pixel_4 --force > "$EV/avd-create.log" 2>&1
+          timeout 180 avdmanager create avd -n "$AVD_NAME" -k "system-images;android-${API_LEVEL};default;x86_64" -d pixel_4 --force > "$EV/avd-create.log" 2>&1 || true
           nohup emulator -avd "$AVD_NAME" -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect -netdelay none -netspeed full > "$EV/emulator.log" 2>&1 &
           echo $! > emulator.pid
           adb wait-for-device >/dev/null 2>&1
@@ -414,7 +414,7 @@ jobs:
           echo "evidence: https://github.com/${GITHUB_REPOSITORY}/tree/${EVIDENCE_BRANCH}/${RUN_DIR}"
 
       - name: Upload evidence artifact (7-day retention)
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: filebound-functional-evidence
