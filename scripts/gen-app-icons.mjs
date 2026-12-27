@@ -29,9 +29,23 @@ const DARK_BG = '#14161A';
 
 /** F outline ops. Local box: x -16..190, y 0..260 (centre 87, 130). */
 const F_OPS = [
-  ['M', -8, 0], ['H', 190], ['V', 38], ['H', 44], ['V', 104],
-  ['H', 150], ['V', 138], ['H', 44], ['V', 226], ['H', 62],
-  ['V', 260], ['H', -16], ['V', 226], ['H', 0], ['V', 38], ['H', -8], ['Z'],
+  ['M', -8, 0],
+  ['H', 190],
+  ['V', 38],
+  ['H', 44],
+  ['V', 104],
+  ['H', 150],
+  ['V', 138],
+  ['H', 44],
+  ['V', 226],
+  ['H', 62],
+  ['V', 260],
+  ['H', -16],
+  ['V', 226],
+  ['H', 0],
+  ['V', 38],
+  ['H', -8],
+  ['Z'],
 ];
 const F_CX = 87;
 const F_CY = 130;
@@ -160,7 +174,7 @@ function monochromeXML() {
   const map = (x, y) => {
     const gx = 256 + (x - 256) * S;
     const gy = 256 + (y - 256) * S;
-    return [Math.round((gx * 108) / 512 * 100) / 100, Math.round((gy * 108) / 512 * 100) / 100];
+    return [Math.round(((gx * 108) / 512) * 100) / 100, Math.round(((gy * 108) / 512) * 100) / 100];
   };
   const rect = (cx, cy, w, h) => {
     const [x1, y1] = map(cx - w / 2, cy - h / 2);
@@ -180,7 +194,11 @@ function monochromeXML() {
     else if (op[0] === 'V') parts.push(`V${n(oy + op[1] * fScale)}`);
     else parts.push('Z');
   }
-  const d = [rect(BACK.cx, BACK.cy, SHEET_W, SHEET_H), rect(FRONT.cx, FRONT.cy, SHEET_W, SHEET_H), parts.join(' ')].join('');
+  const d = [
+    rect(BACK.cx, BACK.cy, SHEET_W, SHEET_H),
+    rect(FRONT.cx, FRONT.cy, SHEET_W, SHEET_H),
+    parts.join(' '),
+  ].join('');
   return `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -204,13 +222,20 @@ function measureTile(img) {
   const ctx = canvas.getContext('2d');
   ctx.drawImage(img, 0, 0);
   const { data } = ctx.getImageData(0, 0, img.width, img.height);
-  let minX = Infinity, minY = Infinity, maxX = -1, maxY = -1;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -1,
+    maxY = -1;
   // Sample every 4th pixel — enough for a bounding box.
   for (let y = 0; y < img.height; y += 4) {
     for (let x = 0; x < img.width; x += 4) {
       const i = (y * img.width + x) * 4;
       // teal tile ≈ (34, 80, 90)
-      if (Math.abs(data[i] - 34) < 22 && Math.abs(data[i + 1] - 80) < 22 && Math.abs(data[i + 2] - 90) < 22) {
+      if (
+        Math.abs(data[i] - 34) < 22 &&
+        Math.abs(data[i + 1] - 80) < 22 &&
+        Math.abs(data[i + 2] - 90) < 22
+      ) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
         if (y < minY) minY = y;
@@ -243,8 +268,10 @@ async function genSplashes() {
       ctx.fillStyle = dark ? DARK_BG : PAPER_BG;
       ctx.fillRect(0, 0, img.width, img.height);
       ctx.drawImage(tileCanvas, box.x, box.y, box.w, box.h);
+      // aapt qualifier order: orientation + density BEFORE night
+      // (drawable-night-port-xxxhdpi is rejected by aapt2).
       const outDir = dark
-        ? join(resDir, dir === 'drawable' ? 'drawable-night' : dir.replace(/^drawable-/, 'drawable-night-'))
+        ? join(resDir, dir === 'drawable' ? 'drawable-night' : `${dir}-night`)
         : join(resDir, dir);
       mkdirSync(outDir, { recursive: true });
       writeFileSync(join(outDir, 'splash.png'), bufferOf(canvas));
@@ -263,12 +290,19 @@ async function main() {
   console.log('[icons] public/icon.svg + public/favicon.svg (master)');
   writePng('public/icons/icon-192.png', renderMark(192));
   writePng('public/icons/icon-512.png', renderMark(512));
-  writePng('public/icons/icon-maskable-512.png', renderMark(512, { tile: 'bleed', sheetsScale: 0.8 }));
+  writePng(
+    'public/icons/icon-maskable-512.png',
+    renderMark(512, { tile: 'bleed', sheetsScale: 0.8 }),
+  );
   writePng('public/apple-touch-icon.png', renderMark(180, { tile: 'bleed', sheetsScale: 0.92 }));
 
   // Android legacy launcher icons (system masks them on modern launchers).
   const densities = [
-    ['mdpi', 48], ['hdpi', 72], ['xhdpi', 96], ['xxhdpi', 144], ['xxxhdpi', 192],
+    ['mdpi', 48],
+    ['hdpi', 72],
+    ['xhdpi', 96],
+    ['xxhdpi', 144],
+    ['xxxhdpi', 192],
   ];
   for (const [name, px] of densities) {
     const dir = join(resDir, `mipmap-${name}`);
@@ -277,7 +311,10 @@ async function main() {
     writeFileSync(join(dir, 'ic_launcher.png'), bufferOf(legacy));
     writeFileSync(join(dir, 'ic_launcher_round.png'), bufferOf(legacy));
     // Adaptive foreground: 108dp canvas per density, sheets only.
-    writeFileSync(join(dir, 'ic_launcher_foreground.png'), bufferOf(renderMark(px * 2.25, { tile: 'none', sheetsScale: 1.18 })));
+    writeFileSync(
+      join(dir, 'ic_launcher_foreground.png'),
+      bufferOf(renderMark(px * 2.25, { tile: 'none', sheetsScale: 1.18 })),
+    );
     console.log(`[icons] android mipmap-${name}`);
   }
 
