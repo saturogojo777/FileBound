@@ -233,13 +233,21 @@ html.dark {
 /* ---- Processing progress bar (indeterminate state).
    Used only when no real measurement exists — see ProcessingProgress. ---- */
 @keyframes fb-indeterminate-slide {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(320%); }
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
 }
 .fb-indeterminate-fill {
   animation: fb-indeterminate-slide 1.15s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .fb-indeterminate-fill { animation: none; }
+  .fb-indeterminate-fill {
+    animation: none;
+  }
 }
-.fb-reduced .fb-indeterminate-fill { animation: none; }
+.fb-reduced .fb-indeterminate-fill {
+  animation: none;
+}

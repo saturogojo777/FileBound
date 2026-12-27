@@ -164,12 +164,12 @@ test.describe('privacy gate: nothing leaves the device', () => {
     // by the SW) is what any real user gets before going offline.
     await page.reload();
     await page.waitForLoadState('networkidle').catch(() => undefined);
-    await expect(page.getByText('Drop PDFs to merge')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Tap to select PDFs')).toBeVisible({ timeout: 20_000 });
     await context.setOffline(true);
     try {
       await page.reload();
       // Shell + island JS come from the SW cache — the tool still works.
-      await expect(page.getByText('Drop PDFs to merge')).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByText('Tap to select PDFs')).toBeVisible({ timeout: 20_000 });
     } finally {
       await context.setOffline(false);
     }

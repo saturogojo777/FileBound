@@ -274,7 +274,9 @@ async function genSplashes() {
       const outDir = dark
         ? join(
             resDir,
-            dir === 'drawable' ? 'drawable-night' : dir.replace(/^(drawable-(?:port|land))-(\w+)$/, '$1-night-$2'),
+            dir === 'drawable'
+              ? 'drawable-night'
+              : dir.replace(/^(drawable-(?:port|land))-(\w+)$/, '$1-night-$2'),
           )
         : join(resDir, dir);
       mkdirSync(outDir, { recursive: true });
