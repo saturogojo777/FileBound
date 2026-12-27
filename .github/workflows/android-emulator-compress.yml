@@ -187,6 +187,121 @@ jobs:
           }
           top_pkg() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity | tr -d '\r'; }
 
+          # CDP (Chrome DevTools Protocol) helper — stdlib-only WebSocket
+          # client. The intake WebView accessibility tree is truncated
+          # (10-node dumps, runs 52128023074/52128778313), so in-page
+          # buttons there are driven via DOM clicks when the debug APK's
+          # DevTools socket is available.
+          cat > cdp.py <<'PY'
+          import base64, json, os, socket, struct, sys, urllib.request
+
+          def ws_connect(url):
+              rest = url[5:] if url.startswith("ws://") else url
+              hostport, _, path = rest.partition("/")
+              host, _, port = hostport.partition(":")
+              s = socket.create_connection((host, int(port or 9222)), timeout=20)
+              key = base64.b64encode(os.urandom(16)).decode()
+              req = ("GET /" + path + " HTTP/1.1\r\nHost: " + hostport + "\r\n"
+                     "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                     "Sec-WebSocket-Key: " + key + "\r\n"
+                     "Sec-WebSocket-Version: 13\r\n\r\n")
+              s.sendall(req.encode())
+              buf = b""
+              while b"\r\n\r\n" not in buf:
+                  chunk = s.recv(4096)
+                  if not chunk:
+                      raise IOError("handshake closed")
+                  buf += chunk
+              return s
+
+          def ws_send(s, payload):
+              data = payload.encode()
+              mask = os.urandom(4)
+              header = bytearray([0x81])
+              if len(data) < 126:
+                  header.append(0x80 | len(data))
+              elif len(data) < 65536:
+                  header.append(0x80 | 126)
+                  header += struct.pack(">H", len(data))
+              else:
+                  header.append(0x80 | 127)
+                  header += struct.pack(">Q", len(data))
+              masked = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+              s.sendall(bytes(header) + mask + masked)
+
+          def _recvn(s, n):
+              buf = b""
+              while len(buf) < n:
+                  chunk = s.recv(n - len(buf))
+                  if not chunk:
+                      raise IOError("socket closed")
+                  buf += chunk
+              return buf
+
+          def ws_recv(s):
+              payload = b""
+              while True:
+                  h = _recvn(s, 2)
+                  fin = h[0] & 0x80
+                  op = h[0] & 0x0F
+                  ln = h[1] & 0x7F
+                  if ln == 126:
+                      ln = struct.unpack(">H", _recvn(s, 2))[0]
+                  elif ln == 127:
+                      ln = struct.unpack(">Q", _recvn(s, 8))[0]
+                  if h[1] & 0x80:
+                      _recvn(s, 4)
+                  data = _recvn(s, ln) if ln else b""
+                  if op == 9:
+                      continue
+                  if op == 8:
+                      raise IOError("ws closed")
+                  payload += data
+                  if fin:
+                      break
+              return payload.decode("utf-8", "replace")
+
+          def page_wsurl():
+              with urllib.request.urlopen("http://127.0.0.1:9222/json/list", timeout=15) as r:
+                  targets = json.loads(r.read().decode())
+              pages = [t for t in targets if t.get("type") == "page" and t.get("webSocketDebuggerUrl")]
+              for t in pages:
+                  if "localhost" in (t.get("url") or ""):
+                      return t["webSocketDebuggerUrl"]
+              return pages[0]["webSocketDebuggerUrl"] if pages else None
+
+          def cdp_eval(expr):
+              s = ws_connect(page_wsurl())
+              ws_send(s, json.dumps({"id": 1, "method": "Runtime.evaluate",
+                      "params": {"expression": expr, "returnByValue": True}}))
+              try:
+                  while True:
+                      msg = json.loads(ws_recv(s))
+                      if msg.get("id") == 1:
+                          return msg.get("result", {}).get("result", {}).get("value")
+              finally:
+                  s.close()
+
+          if __name__ == "__main__":
+              if sys.argv[1] == "probe":
+                  u = page_wsurl()
+                  print(u or "")
+                  sys.exit(0 if u else 1)
+              v = cdp_eval(sys.argv[2])
+              print(v if isinstance(v, str) else json.dumps(v))
+          PY
+          CDP_URL=""
+          cdp_setup() {
+            local sock
+            sock=$(adb shell cat /proc/net/unix 2>/dev/null | grep -o 'webview_devtools_remote_[0-9]*' | head -1 | tr -d '\r')
+            echo "$sock" > "$EV/cdp-socket.txt" 2>/dev/null || true
+            [ -n "$sock" ] || return 1
+            adb forward tcp:9222 "localabstract:$sock" >/dev/null 2>&1 || return 1
+            CDP_URL=$(timeout 20 python3 cdp.py probe 2>/dev/null) || return 1
+            [ -n "$CDP_URL" ]
+          }
+          cdp_eval() { timeout 30 python3 cdp.py eval "$1" 2>/dev/null; }
+
           if [ "$BUILD_OK" != "1" ]; then
             record "build | BLOCKED | APK build did not succeed; emulator drive skipped"
             record "launch | NOT TESTED | no APK"
@@ -322,15 +437,49 @@ jobs:
           # ---------- compress ----------
           COMP_RESULT="NOT TESTED"
           if [ "$PICK_OK" = "1" ]; then
-            dump_ui /tmp/ui-pre.xml
-            if tap_text contains /tmp/ui-pre.xml "Compress"; then
+            dump_ui /tmp/ui-pre.xml || true
+            COMP_TAPPED=0
+            if tap_text contains /tmp/ui-pre.xml "Compress"; then COMP_TAPPED=1; fi
+            if [ "$COMP_TAPPED" != "1" ]; then
+              # Intake WebView dumps are truncated (10-node trees), so
+              # tap_text rarely sees this screen's buttons. Fallback
+              # order: CDP DOM click -> scroll + tap_text -> coordinates
+              # (1080x2280 pilot emulator; button sits below the quality
+              # section, reached by scrolling).
+              if cdp_setup; then
+                record "cdp | INFO | DevTools socket found; page target acquired via CDP"
+              else
+                record "cdp | INFO | no DevTools socket/page target; coordinate fallback"
+              fi
+              if [ -n "$CDP_URL" ]; then
+                if cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='Compress'); if(!b) return 'notfound'; b.scrollIntoView({block:'center'}); b.click(); return 'clicked';})()" | grep -q clicked; then COMP_TAPPED=1; fi
+              fi
+            fi
+            if [ "$COMP_TAPPED" != "1" ]; then
+              adb shell input swipe 540 1700 540 800 300 >/dev/null 2>&1 || true
+              sleep 2
+              dump_ui /tmp/ui-pre2.xml || true
+              if tap_text contains /tmp/ui-pre2.xml "Compress"; then COMP_TAPPED=1; fi
+            fi
+            if [ "$COMP_TAPPED" != "1" ]; then
+              adb shell input tap 540 1980 >/dev/null 2>&1 || true
+              COMP_TAPPED=1
+            fi
+            if [ "$COMP_TAPPED" = "1" ]; then
               T_START=$(now)
               record "compress-start | PASS | tapped Compress at $(date -u +%FT%TZ)"
               WORK_SHOT=0
               COMP_RESULT="BLOCKED"
               DEADLINE=$(( T_START + 420 ))
               while [ "$(now)" -lt "$DEADLINE" ]; do
-                dump_ui /tmp/ui-poll.xml
+                if [ -n "$CDP_URL" ]; then
+                  TXT=$(cdp_eval "document.body.innerText")
+                  case "$TXT" in
+                    *"Compression complete"*) COMP_RESULT="PASS"; dump_ui "$EV/ui-complete.xml" || true; break ;;
+                    *"Compression failed"*) COMP_RESULT="FAIL"; dump_ui "$EV/ui-complete.xml" || true; break ;;
+                  esac
+                fi
+                dump_ui /tmp/ui-poll.xml || true
                 if grep -q "Compression complete" /tmp/ui-poll.xml 2>/dev/null; then
                   COMP_RESULT="PASS"
                   cp /tmp/ui-poll.xml "$EV/ui-complete.xml"
@@ -359,15 +508,25 @@ jobs:
           # ---------- save via Open (+ share sheet dismiss) ----------
           OUT_NAME=""
           if [ "$COMP_RESULT" = "PASS" ]; then
-            dump_ui /tmp/ui-done.xml
-            tap_text exact /tmp/ui-done.xml "Open" || true
+            dump_ui /tmp/ui-done.xml || true
+            if ! tap_text exact /tmp/ui-done.xml "Open"; then
+              [ -z "$CDP_URL" ] && cdp_setup || true
+              if [ -n "$CDP_URL" ]; then
+                cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='Open'); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
+              fi
+            fi
             sleep 6
             shot shot-07-after-open.png
             dump_ui "$EV/ui-after-open.xml"
             adb shell input keyevent 4 >/dev/null 2>&1 || true
             SAVED_OK=0
             for i in $(seq 1 12); do
-              dump_ui /tmp/ui-saved.xml
+              if [ -n "$CDP_URL" ] && cdp_eval "document.body.innerText" > /tmp/ui-saved.txt 2>/dev/null && grep -q "Saved to" /tmp/ui-saved.txt 2>/dev/null; then
+                SAVED_OK=1
+                cp /tmp/ui-saved.txt "$EV/ui-saved.txt"
+                break
+              fi
+              dump_ui /tmp/ui-saved.xml || true
               if grep -q "Saved to" /tmp/ui-saved.xml 2>/dev/null; then
                 SAVED_OK=1
                 cp /tmp/ui-saved.xml "$EV/ui-saved.xml"
@@ -378,8 +537,9 @@ jobs:
             done
             if [ "$SAVED_OK" = "1" ]; then
               OUT_NAME=$(python3 -c "
-          import re,sys
-          x=open('/tmp/ui-saved.xml',encoding='utf-8',errors='ignore').read()
+          import re,sys,os
+          _f='/tmp/ui-saved.xml' if os.path.exists('/tmp/ui-saved.xml') and 'Saved to' in open('/tmp/ui-saved.xml',encoding='utf-8',errors='ignore').read() else '/tmp/ui-saved.txt'
+          x=open(_f,encoding='utf-8',errors='ignore').read()
           m=re.search(r'Saved (?:to Documents/FileBound|in app storage \([^)]*\)) as ([^\"<]+)', x)
           print(m.group(1).strip() if m else '')
           ")
