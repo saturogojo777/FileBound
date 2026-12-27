@@ -143,6 +143,7 @@ jobs:
           import sys, xml.etree.ElementTree as ET
           mode, pat, path = sys.argv[1], sys.argv[2], sys.argv[3]
           tree = ET.parse(path)
+          best = None
           for n in tree.iter("node"):
               text = n.get("text") or ""
               desc = n.get("content-desc") or ""
@@ -151,8 +152,13 @@ jobs:
               if ok and n.get("bounds"):
                   b = n.get("bounds").strip("[]").split("][")
                   x1, y1 = b[0].split(","); x2, y2 = b[1].split(",")
-                  print(f"{(int(x1)+int(x2))//2} {(int(y1)+int(y2))//2}")
-                  sys.exit(0)
+                  area = (int(x2) - int(x1)) * (int(y2) - int(y1))
+                  rank = (0 if hay == pat else 1, area)
+                  if best is None or rank < best[0]:
+                      best = (rank, (int(x1) + int(x2)) // 2, (int(y1) + int(y2)) // 2)
+          if best:
+              print(f"{best[1]} {best[2]}")
+              sys.exit(0)
           sys.exit(1)
           PY
 
@@ -237,7 +243,7 @@ jobs:
           TAP_OK=0
           for try in 1 2 3; do
             dump_ui /tmp/ui-nav.xml
-            if tap_text exact /tmp/ui-nav.xml "Compress PDF"; then TAP_OK=1; break; fi
+            if tap_text contains /tmp/ui-nav.xml "Compress PDF"; then TAP_OK=1; break; fi
             sleep 3
           done
           sleep 4
@@ -249,12 +255,12 @@ jobs:
           fi
 
           # ---------- file picker ----------
-          tap_text exact "$EV/ui-compress-tool.xml" "Tap to select PDF" || true
+          tap_text contains "$EV/ui-compress-tool.xml" "Tap to select PDF" || true
           sleep 4
           PICK_OK=0
           for s in 1 2 3 4 5 6; do
             dump_ui "$EV/ui-picker-s$s.xml"
-            if tap_text exact "$EV/ui-picker-s$s.xml" "$FIX_NAME"; then
+            if tap_text exact "$EV/ui-picker-s$s.xml" "$FIX_NAME" || tap_text contains "$EV/ui-picker-s$s.xml" "$FIX_NAME"; then
               sleep 6
               PICK_OK=1
               break
@@ -280,7 +286,7 @@ jobs:
           COMP_RESULT="NOT TESTED"
           if [ "$PICK_OK" = "1" ]; then
             dump_ui /tmp/ui-pre.xml
-            if tap_text exact /tmp/ui-pre.xml "Compress"; then
+            if tap_text contains /tmp/ui-pre.xml "Compress"; then
               T_START=$(now)
               record "compress-start | PASS | tapped Compress at $(date -u +%FT%TZ)"
               WORK_SHOT=0
