@@ -1,0 +1,97 @@
+12-27 14:59:30.028     0     0 I init    : Encryption policy of /data/anr set to 18a062e006438e47e8d95bff0db51db7 v2 modes 1/4 flags 0x2
+12-27 14:59:40.441   360   360 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-27 14:59:40.445   360   360 I AndroidRuntime: Using default boot image
+12-27 14:59:40.445   360   360 I AndroidRuntime: Leaving lock profiling enabled
+12-27 14:59:51.923   555   729 D WifiScanRequestProxy: Sending scan available broadcast: true
+12-27 14:59:51.923   555   729 I WifiScanRequestProxy: Scanning is enabled
+12-27 14:59:51.923   555   729 I WifiScanRequestProxy: Scanning for hidden networks is enabled
+12-27 14:59:52.265   849   849 V WebViewLibraryLoader: RelroFileCreator (64bit = true), package: com.android.webview library: libwebviewchromium.so
+12-27 14:59:52.317   849   849 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-27 14:59:52.565   801   939 I RoleControllerServiceImpl: Adding package as default/fallback role holder, package: org.chromium.webview_shell, role: android.app.role.BROWSER
+12-27 14:59:52.577   555   555 V StorageManagerService: Package org.chromium.webview_shell does not have legacy storage
+12-27 14:59:52.895   790   790 V WifiManager: registerScanResultsCallback: callback=com.android.systemui.statusbar.connectivity.NetworkControllerImpl$5@cf156b0, executor=androidx.mediarouter.media.MediaRoute2Provider$$ExternalSyntheticLambda0@74bb929
+12-27 14:59:53.409   954  1078 D AdapterProperties: BT_PROPERTY_LOCAL_LE_FEATURES: update from BT controller mNumOfAdvertisementInstancesSupported = 16 mRpaOffloadSupported = false mNumOfOffloadedIrkSupported = 16 mNumOfOffloadedScanFilterSupported = 16 mOffloadedScanResultStorageBytes= 0 mIsActivityAndEnergyReporting = false mVersSupported = 262 mTotNumOfTrackableAdv = 16 mIsExtendedScanSupported = false mIsDebugLogSupported = false mIsLe2MPhySupported = true mIsLeCodedPhySupported = true mIsLeExtendedAdvertisingSupported = true mIsLePeriodicAdvertisingSupported = true mLeMaximumAdvertisingDataLength = 512 mDynamicAudioBufferSizeSupportedCodecsGroup1 = 0 mDynamicAudioBufferSizeSupportedCodecsGroup2 = 0 mIsLePeriodicAdvertisingSyncTransferSenderSupported = true mIsLeConnectedIsochronousStreamCentralSupported = false mIsLeIsochronousBroadcasterSupported = true mIsLePeriodicAdvertisingSyncTransferRecipientSupported = true
+12-27 14:59:54.231   555   729 D WifiScanRequestProxy: Sending scan available broadcast: true
+12-27 14:59:54.231   555   729 I WifiScanRequestProxy: Scanning is enabled
+12-27 14:59:54.231   555   729 I WifiScanRequestProxy: Scanning for hidden networks is enabled
+12-27 14:59:58.644   555   606 V BackupManagerService: [UserID:0] restoreAtInstall pkg=com.filebound.app token=1 restoreSet=0
+12-27 14:59:58.882  1031  1100 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{org.chromium.webview_shell/org.chromium.webview_shell.WebViewBrowserActivity}
+12-27 14:59:59.005  1411  1411 I MediaProvider: Invalidating LocalCallingIdentity cache for package com.filebound.app. Reason: package android.intent.action.PACKAGE_ADDED
+12-27 14:59:59.056   954   954 D MediaPlayerList: Name of package changed: com.filebound.app
+12-27 14:59:59.105   954   954 D MediaPlayerList: Name of package changed: com.filebound.app
+12-27 14:59:59.178   555  1389 W BackupTransportManager: Package com.filebound.app enabled setting: 0
+12-27 14:59:59.282   981   981 D CarrierSvcBindHelper: onPackageAdded: com.filebound.app
+12-27 14:59:59.308   981   981 D CarrierSvcBindHelper: onPackageModified: com.filebound.app
+12-27 14:59:59.413   981   981 D ImsResolver: maybeAddedImsService, packageName: com.filebound.app
+12-27 14:59:59.440   981   981 D ImsResolver: maybeAddedImsService, packageName: com.filebound.app
+12-27 14:59:59.581  1031  1100 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{org.chromium.webview_shell/org.chromium.webview_shell.WebViewBrowserActivity}
+12-27 14:59:59.819  1031  1100 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{com.filebound.app/com.filebound.app.MainActivity}
+12-27 15:00:00.585  1031  1100 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{org.chromium.webview_shell/org.chromium.webview_shell.WebViewBrowserActivity}
+12-27 15:00:00.929  1031  1100 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{org.chromium.webview_shell/org.chromium.webview_shell.WebViewBrowserActivity}
+12-27 15:00:00.992  1031  1100 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{com.filebound.app/com.filebound.app.MainActivity}
+12-27 15:00:02.083   555   606 I AppsFilter: interaction: PackageSetting{97db989 com.filebound.app/10126} -> PackageSetting{205ed8e com.android.cellbroadcastreceiver.module/10120} BLOCKED
+12-27 15:00:09.171  2249  2249 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:00:09.189  2249  2249 I AndroidRuntime: Using default boot image
+12-27 15:00:09.189  2249  2249 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:00:09.291  2249  2249 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:00:10.310  2249  2249 D AndroidRuntime: Shutting down VM
+12-27 15:00:12.657   555   606 I AppsFilter: interaction: PackageSetting{f82bd2b com.filebound.app/10126} -> PackageSetting{a8fd588 com.android.camera2/10089} BLOCKED
+12-27 15:00:12.657   555   606 I AppsFilter: interaction: PackageSetting{f82bd2b com.filebound.app/10126} -> PackageSetting{17d8b21 com.android.calendar/10091} BLOCKED
+12-27 15:00:12.657   555   606 I AppsFilter: interaction: PackageSetting{f82bd2b com.filebound.app/10126} -> PackageSetting{f5e7b46 com.android.gallery3d/10099} BLOCKED
+12-27 15:00:12.657   555   606 I AppsFilter: interaction: PackageSetting{f82bd2b com.filebound.app/10126} -> PackageSetting{2ee0107 com.android.inputmethod.latin/10093} BLOCKED
+12-27 15:00:12.657   555   606 I AppsFilter: interaction: PackageSetting{f82bd2b com.filebound.app/10126} -> PackageSetting{610c234 com.android.remoteprovisioner/10105} BLOCKED
+12-27 15:00:14.981  2307  2307 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:00:14.983  2307  2307 I AndroidRuntime: Using default boot image
+12-27 15:00:14.983  2307  2307 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:00:15.048  2307  2307 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:00:16.060  2307  2307 D AndroidRuntime: Shutting down VM
+12-27 15:00:20.042  2332  2332 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:00:20.044  2332  2332 I AndroidRuntime: Using default boot image
+12-27 15:00:20.044  2332  2332 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:00:20.109  2332  2332 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:00:21.121  2332  2332 D AndroidRuntime: Shutting down VM
+12-27 15:00:25.100  2355  2355 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:00:25.102  2355  2355 I AndroidRuntime: Using default boot image
+12-27 15:00:25.102  2355  2355 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:00:25.167  2355  2355 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:00:26.178  2355  2355 D AndroidRuntime: Shutting down VM
+12-27 15:00:34.156  2371  2371 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:00:34.158  2371  2371 I AndroidRuntime: Using default boot image
+12-27 15:00:34.158  2371  2371 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:00:34.223  2371  2371 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:00:35.236  2371  2371 D AndroidRuntime: Shutting down VM
+12-27 15:00:41.040  2396  2396 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:00:41.042  2396  2396 I AndroidRuntime: Using default boot image
+12-27 15:00:41.042  2396  2396 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:00:41.110  2396  2396 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:00:42.123  2396  2396 D AndroidRuntime: Shutting down VM
+12-27 15:00:46.198  2412  2412 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:00:46.200  2412  2412 I AndroidRuntime: Using default boot image
+12-27 15:00:46.200  2412  2412 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:00:46.264  2412  2412 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:00:47.276  2412  2412 D AndroidRuntime: Shutting down VM
+12-27 15:00:51.360  2428  2428 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:00:51.362  2428  2428 I AndroidRuntime: Using default boot image
+12-27 15:00:51.362  2428  2428 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:00:51.429  2428  2428 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:00:52.443  2428  2428 D AndroidRuntime: Shutting down VM
+12-27 15:00:56.640  2444  2444 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:00:56.642  2444  2444 I AndroidRuntime: Using default boot image
+12-27 15:00:56.642  2444  2444 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:00:56.708  2444  2444 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:00:57.725  2444  2444 D AndroidRuntime: Shutting down VM
+12-27 15:01:01.838  2461  2461 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:01:01.840  2461  2461 I AndroidRuntime: Using default boot image
+12-27 15:01:01.840  2461  2461 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:01:01.905  2461  2461 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:01:02.918  2461  2461 D AndroidRuntime: Shutting down VM
+12-27 15:01:06.923  2477  2477 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:01:06.925  2477  2477 I AndroidRuntime: Using default boot image
+12-27 15:01:06.925  2477  2477 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:01:06.992  2477  2477 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:01:08.005  2477  2477 D AndroidRuntime: Shutting down VM
+12-27 15:01:12.747  2502  2502 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:01:12.749  2502  2502 I AndroidRuntime: Using default boot image
+12-27 15:01:12.749  2502  2502 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:01:12.817  2502  2502 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:01:13.832  2502  2502 D AndroidRuntime: Shutting down VM
