@@ -673,8 +673,19 @@ jobs:
       - name: Conclusion gate
         if: ${{ always() }}
         run: |
-          cat functional-report.txt
-          if grep -qE "\| (FAIL|BLOCKED) \|" functional-report.txt; then
+          # The publish step discards the runner tree (git reset/clean)
+          # before checking out the evidence branch, so the workspace-root
+          # report may be gone by now — read the published copy first.
+          REPORT=""
+          for p in "functional/run-${GITHUB_RUN_ID}/functional-report.txt" "functional-report.txt"; do
+            if [ -f "$p" ]; then REPORT="$p"; break; fi
+          done
+          if [ -z "$REPORT" ]; then
+            echo "::error title=Functional report missing::No functional-report.txt in workspace or published evidence for this run"
+            exit 1
+          fi
+          cat "$REPORT"
+          if grep -qE "\| (FAIL|BLOCKED) \|" "$REPORT"; then
             echo "::error title=Functional pilot not clean::One or more stages FAIL/BLOCKED — see functional-report.txt in evidence"
             exit 1
           fi
