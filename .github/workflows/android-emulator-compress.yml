@@ -15,15 +15,6 @@ name: Android Emulator — Compress Pilot
 
 on:
   workflow_dispatch:
-  # TEMPORARY pilot bootstrap (removed immediately after the pilot run):
-  # GitHub's dispatch API only finds workflows that exist on the default
-  # branch, so this branch+path-gated push trigger lets the pilot run
-  # from this branch. It fires only when this workflow file itself is
-  # pushed here — no standing CI cost — and the final workflow returns
-  # to workflow_dispatch only.
-  push:
-    branches: [arena/8b3dda08-filebound]
-    paths: ['.github/workflows/android-emulator-compress.yml']
 
 permissions:
   contents: write
