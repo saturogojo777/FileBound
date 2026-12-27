@@ -15,6 +15,15 @@ name: Android Emulator — Compress Pilot
 
 on:
   workflow_dispatch:
+  # TEMPORARY pilot bootstrap (removed immediately after the pilot run):
+  # GitHub's dispatch API only finds workflows that exist on the default
+  # branch, so this branch+path-gated push trigger lets the pilot run
+  # from this branch. It fires only when this workflow file itself is
+  # pushed here — no standing CI cost — and the final workflow returns
+  # to workflow_dispatch only.
+  push:
+    branches: [arena/8b3dda08-filebound]
+    paths: ['.github/workflows/android-emulator-compress.yml']
 
 permissions:
   contents: write
@@ -608,6 +617,17 @@ jobs:
         env:
           BUILD_OK: ${{ steps.build.outcome == 'success' && '1' || '0' }}
 
+      - name: Upload evidence artifact (7-day retention)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: filebound-functional-evidence
+          path: |
+            pilot-evidence/
+            functional-report.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Publish evidence to append-only branch
         if: ${{ always() }}
         run: |
@@ -649,17 +669,6 @@ jobs:
           git -c core.quotepath=false commit -m "FileBound functional evidence — run ${GITHUB_RUN_ID} (compress pilot, API ${API_LEVEL})" || echo "nothing to commit"
           git push origin "HEAD:${EVIDENCE_BRANCH}"
           echo "evidence: https://github.com/${GITHUB_REPOSITORY}/tree/${EVIDENCE_BRANCH}/${RUN_DIR}"
-
-      - name: Upload evidence artifact (7-day retention)
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: filebound-functional-evidence
-          path: |
-            pilot-evidence/
-            functional-report.txt
-          if-no-files-found: ignore
-          retention-days: 7
 
       - name: Conclusion gate
         if: ${{ always() }}
