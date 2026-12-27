@@ -1,0 +1,62 @@
+Skip to content
+
+01 · MAKE IT SMALLER
+
+Compress PDF
+
+Shrink a PDF for email or upload — real image recompression, right in your browser.
+
+Private · Files stay on your device
+
+↓
+
+Tap to select PDF
+
+Real image recompression, 100% on this device.
+
+or browse your files — they never leave this device
+
+1 FILE · 1.0 MB
+
+filebound-noise-1mb.pdf
+1.0 MB
+2 pages
+Remove
+filebound-noise-1mb.pdf
+1.0 MB → 1.0 MB (no smaller)
+Already optimal — keeping your original file
+↓ Download
+How to compress
+Quality preset
+Target size
+Quality
+Screen
+72 dpi · smallest file, best for email/screens
+eBook
+150 dpi · balanced size and readability
+Print
+300 dpi · high quality, larger file
+Prepress
+300+ dpi · maximum quality, largest file
+
+Everything runs on this device — nothing downloads and nothing is uploaded. Large files may take a minute — the page stays responsive meanwhile.
+
+Compress
+Compression complete
+
+filebound-noise-1mb.pdf
+
+1.0 MB → 1.0 MB
+
+Couldn't make this file any smaller — the original is unchanged.
+
+Open
+Share
+
+Saved to Documents/FileBound as filebound-noise-1mb.pdf
+
+Done
+Home
+All Tools
+Files
+Settings
