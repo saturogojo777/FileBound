@@ -35,7 +35,7 @@ concurrency:
 jobs:
   compress-pilot:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       API_LEVEL: '33'
       AVD_NAME: fb_pilot
@@ -132,6 +132,9 @@ jobs:
         run: |
           set +e
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          # Every adb call is time-bounded: a wedged emulator must never
+          # hang the step past the job timeout (run 52116972069 lesson).
+          adb() { timeout 45 command adb "$@"; }
           EV=pilot-evidence
           record() { echo "$*" | tee -a functional-report.txt; }
           now() { date +%s; }
@@ -153,8 +156,8 @@ jobs:
           sys.exit(1)
           PY
 
-          dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
-          shot() { adb shell screencap -p /sdcard/shot.png >/dev/null 2>&1; adb pull /sdcard/shot.png "$EV/$1" >/dev/null 2>&1; }
+          dump_ui() { timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; timeout 30 adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1; }
+          shot() { timeout 30 adb shell screencap -p /sdcard/shot.png >/dev/null 2>&1; timeout 30 adb pull /sdcard/shot.png "$EV/$1" >/dev/null 2>&1; }
           tap_text() {
             local xy
             xy=$(python3 tap.py "$2" "$1" "$3" 2>/dev/null) || return 1
@@ -177,10 +180,10 @@ jobs:
           timeout 180 avdmanager create avd -n "$AVD_NAME" -k "system-images;android-${API_LEVEL};default;x86_64" -d pixel_4 --force > "$EV/avd-create.log" 2>&1 || true
           nohup emulator -avd "$AVD_NAME" -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect -netdelay none -netspeed full > "$EV/emulator.log" 2>&1 &
           echo $! > emulator.pid
-          adb wait-for-device >/dev/null 2>&1
+          timeout 120 adb wait-for-device >/dev/null 2>&1 || true
           BOOT_OK=0
-          for i in $(seq 1 60); do
-            V=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+          for i in $(seq 1 40); do
+            V=$(timeout 15 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
             [ "$V" = "1" ] && { BOOT_OK=1; break; }
             sleep 5
           done
@@ -193,7 +196,7 @@ jobs:
 
           # ---------- install + launch ----------
           T0=$(now)
-          adb install -r android/app/build/outputs/apk/debug/app-debug.apk > "$EV/adb-install.log" 2>&1
+          timeout 300 adb install -r android/app/build/outputs/apk/debug/app-debug.apk > "$EV/adb-install.log" 2>&1 || true
           adb shell am start -W -n com.filebound.app/.MainActivity > "$EV/am-start.txt" 2>&1
           sleep 10
           dump_ui "$EV/ui-home.xml"; shot shot-01-home.png
@@ -265,7 +268,7 @@ jobs:
               record "compress-start | PASS | tapped Compress at $(date -u +%FT%TZ)"
               WORK_SHOT=0
               COMP_RESULT="BLOCKED"
-              DEADLINE=$(( T_START + 420 ))
+              DEADLINE=$(( T_START + 300 ))
               while [ "$(now)" -lt "$DEADLINE" ]; do
                 dump_ui /tmp/ui-poll.xml
                 if grep -q "Compression complete" /tmp/ui-poll.xml 2>/dev/null; then
@@ -365,7 +368,7 @@ jobs:
           fi
 
           # ---------- logcat + crash scan ----------
-          adb logcat -d > "$EV/logcat-full.txt" 2>/dev/null || true
+          timeout 120 adb logcat -d > "$EV/logcat-full.txt" 2>/dev/null || true
           tail -n 3000 "$EV/logcat-full.txt" > "$EV/logcat-tail.txt" 2>/dev/null || true
           grep -iE "filebound|capacitor|chromium|AndroidRuntime|FATAL|ANR" "$EV/logcat-full.txt" > "$EV/filebound-log.txt" 2>/dev/null || true
           grep -EA3 -E "FATAL EXCEPTION|ANR in com.filebound|Process com.filebound.app.*has died" "$EV/logcat-full.txt" > "$EV/crash-excerpts.txt" 2>/dev/null || true
@@ -387,12 +390,23 @@ jobs:
           BUILD_OK: ${{ steps.build.outcome == 'success' && '1' || '0' }}
 
       - name: Publish evidence to append-only branch
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         run: |
           set -uo pipefail
           STAGE=$(mktemp -d)
           cp -f pilot-evidence/* "$STAGE"/ 2>/dev/null || true
           cp -f functional-report.txt "$STAGE"/ 2>/dev/null || true
+          if [ ! -f "$STAGE/SUMMARY.md" ]; then
+            echo "driver-step | BLOCKED | drive step did not complete cleanly (timeout/cancel/failure); fallback summary generated at publish" >> functional-report.txt
+            cp -f functional-report.txt "$STAGE"/ 2>/dev/null || true
+            {
+              echo "# FileBound functional pilot — run $GITHUB_RUN_ID"
+              echo ""
+              echo "The drive step did not finish writing SUMMARY.md (see job log). Partial report:"
+              echo ""
+              cat "$STAGE/functional-report.txt" 2>/dev/null
+            } > "$STAGE/SUMMARY.md"
+          fi
           git config user.email "actions@github.com"
           git config user.name "github-actions"
           RUN_DIR="functional/run-${GITHUB_RUN_ID}"
@@ -425,7 +439,7 @@ jobs:
           retention-days: 7
 
       - name: Conclusion gate
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         run: |
           cat functional-report.txt
           if grep -qE "\| (FAIL|BLOCKED) \|" functional-report.txt; then
