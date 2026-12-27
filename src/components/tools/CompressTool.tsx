@@ -377,7 +377,10 @@ export default function CompressTool() {
         await saveBytesNative(bytesToBase64(r.picked.bytes), r.outName);
         return;
       }
-      const file = new File([r.picked.bytes], r.outName, { type: 'application/pdf' });
+      const blob = new Blob([r.picked.bytes.slice(0).buffer as ArrayBuffer], {
+        type: 'application/pdf',
+      });
+      const file = new File([blob], r.outName, { type: 'application/pdf' });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: r.outName });
       } else {
