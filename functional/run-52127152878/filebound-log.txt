@@ -1,0 +1,272 @@
+12-27 15:07:08.648     0     0 I init    : Encryption policy of /data/anr set to 2c232d823df5b81c02a6d5a2eadcb2c9 v2 modes 1/4 flags 0x2
+12-27 15:07:17.252   360   360 D AndroidRuntime: >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+12-27 15:07:17.258   360   360 I AndroidRuntime: Using default boot image
+12-27 15:07:17.258   360   360 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:07:25.551   555   727 D WifiScanRequestProxy: Sending scan available broadcast: true
+12-27 15:07:25.551   555   727 I WifiScanRequestProxy: Scanning is enabled
+12-27 15:07:25.551   555   727 I WifiScanRequestProxy: Scanning for hidden networks is enabled
+12-27 15:07:25.971   853   853 V WebViewLibraryLoader: RelroFileCreator (64bit = true), package: com.android.webview library: libwebviewchromium.so
+12-27 15:07:26.139   853   853 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-27 15:07:26.201   797   924 I RoleControllerServiceImpl: Adding package as default/fallback role holder, package: org.chromium.webview_shell, role: android.app.role.BROWSER
+12-27 15:07:26.208   555   555 V StorageManagerService: Package org.chromium.webview_shell does not have legacy storage
+12-27 15:07:26.623   792   792 V WifiManager: registerScanResultsCallback: callback=com.android.systemui.statusbar.connectivity.NetworkControllerImpl$5@3660d13, executor=androidx.mediarouter.media.MediaRoute2Provider$$ExternalSyntheticLambda0@a218b50
+12-27 15:07:26.867   957  1086 D AdapterProperties: BT_PROPERTY_LOCAL_LE_FEATURES: update from BT controller mNumOfAdvertisementInstancesSupported = 16 mRpaOffloadSupported = false mNumOfOffloadedIrkSupported = 16 mNumOfOffloadedScanFilterSupported = 16 mOffloadedScanResultStorageBytes= 0 mIsActivityAndEnergyReporting = false mVersSupported = 262 mTotNumOfTrackableAdv = 16 mIsExtendedScanSupported = false mIsDebugLogSupported = false mIsLe2MPhySupported = true mIsLeCodedPhySupported = true mIsLeExtendedAdvertisingSupported = true mIsLePeriodicAdvertisingSupported = true mLeMaximumAdvertisingDataLength = 512 mDynamicAudioBufferSizeSupportedCodecsGroup1 = 0 mDynamicAudioBufferSizeSupportedCodecsGroup2 = 0 mIsLePeriodicAdvertisingSyncTransferSenderSupported = true mIsLeConnectedIsochronousStreamCentralSupported = false mIsLeIsochronousBroadcasterSupported = true mIsLePeriodicAdvertisingSyncTransferRecipientSupported = true
+12-27 15:07:27.565   555   727 D WifiScanRequestProxy: Sending scan available broadcast: true
+12-27 15:07:27.566   555   727 I WifiScanRequestProxy: Scanning is enabled
+12-27 15:07:27.566   555   727 I WifiScanRequestProxy: Scanning for hidden networks is enabled
+12-27 15:07:30.886  1042  1099 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{org.chromium.webview_shell/org.chromium.webview_shell.WebViewBrowserActivity}
+12-27 15:07:31.506  1042  1099 I Launcher.IconCache: Database bulk icon loading failed, using fallback bulk icon loading for: ComponentInfo{org.chromium.webview_shell/org.chromium.webview_shell.WebViewBrowserActivity}
+12-27 15:07:33.552   555   605 V BackupManagerService: [UserID:0] restoreAtInstall pkg=com.filebound.app token=1 restoreSet=0
+12-27 15:07:33.676   957   957 D MediaPlayerList: Name of package changed: com.filebound.app
+12-27 15:07:33.680  1381  1381 I MediaProvider: Invalidating LocalCallingIdentity cache for package com.filebound.app. Reason: package android.intent.action.PACKAGE_ADDED
+12-27 15:07:33.705   957   957 D MediaPlayerList: Name of package changed: com.filebound.app
+12-27 15:07:33.706   555  1373 W BackupTransportManager: Package com.filebound.app enabled setting: 0
+12-27 15:07:33.731   555  1568 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.filebound.app/.MainActivity} from uid 2000
+12-27 15:07:33.815   555   836 D CoreBackPreview: Window{42245f7 u0 Splash Screen com.filebound.app}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@92280da, mPriority=0}
+12-27 15:07:33.816   555   584 I ActivityManager: Start proc 2055:com.filebound.app/u0a126 for next-top-activity {com.filebound.app/com.filebound.app.MainActivity}
+12-27 15:07:33.944  2055  2055 I m.filebound.app: Late-enabling -Xcheck:jni
+12-27 15:07:34.045  2055  2055 W m.filebound.app: Unexpected CPU variant for x86: x86_64.
+12-27 15:07:34.045  2055  2055 W m.filebound.app: Known variants: atom, sandybridge, silvermont, kabylake, default
+12-27 15:07:34.225   975   975 D CarrierSvcBindHelper: onPackageAdded: com.filebound.app
+12-27 15:07:34.227  2055  2055 W ziparchive: Unable to open '/data/app/~~EP2_YdmglfS-YtFHCHBMHg==/com.filebound.app-PblBFvwgGsL_iQHIjr8mPA==/base.dm': No such file or directory
+12-27 15:07:34.227  2055  2055 W ziparchive: Unable to open '/data/app/~~EP2_YdmglfS-YtFHCHBMHg==/com.filebound.app-PblBFvwgGsL_iQHIjr8mPA==/base.dm': No such file or directory
+12-27 15:07:34.231   975   975 D CarrierSvcBindHelper: onPackageModified: com.filebound.app
+12-27 15:07:34.529  2055  2055 V GraphicsEnvironment: ANGLE Developer option for 'com.filebound.app' set to: 'default'
+12-27 15:07:34.529  2055  2055 V GraphicsEnvironment: ANGLE GameManagerService for com.filebound.app: false
+12-27 15:07:34.637  2055  2055 W m.filebound.app: Accessing hidden method Landroid/view/ViewGroup;->makeOptionalFitsSystemWindows()V (unsupported, reflection, allowed)
+12-27 15:07:34.652   975   975 D ImsResolver: maybeAddedImsService, packageName: com.filebound.app
+12-27 15:07:34.658   975   975 D ImsResolver: maybeAddedImsService, packageName: com.filebound.app
+12-27 15:07:34.681  2055  2055 W m.filebound.app: Accessing hidden method Landroid/os/Trace;->isTagEnabled(J)Z (unsupported, reflection, allowed)
+12-27 15:07:34.681  2055  2055 W m.filebound.app: Accessing hidden method Landroid/os/Trace;->traceBegin(JLjava/lang/String;)V (unsupported, reflection, allowed)
+12-27 15:07:34.681  2055  2055 W m.filebound.app: Accessing hidden method Landroid/os/Trace;->traceEnd(J)V (unsupported, reflection, allowed)
+12-27 15:07:34.681  2055  2055 W m.filebound.app: Accessing hidden method Landroid/os/Trace;->asyncTraceBegin(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+12-27 15:07:34.682  2055  2055 W m.filebound.app: Accessing hidden method Landroid/os/Trace;->asyncTraceEnd(JLjava/lang/String;I)V (unsupported, reflection, allowed)
+12-27 15:07:34.730  2055  2102 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.filebound.app/app_webview/variations_seed_new"
+12-27 15:07:34.731  2055  2102 I cr_VariationsUtils: Failed reading seed file "/data/user/0/com.filebound.app/app_webview/variations_seed"
+12-27 15:07:34.752   555   584 I ActivityManager: Start proc 2110:com.android.webview:webview_service/u0a89 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-27 15:07:34.793  2055  2127 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-27 15:07:34.890   555   584 I ActivityManager: Start proc 2145:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {com.filebound.app/org.chromium.content.app.SandboxedProcessService0:0}
+12-27 15:07:34.907  2055  2055 D Capacitor: Starting BridgeActivity
+12-27 15:07:34.927  2055  2055 D Capacitor: Registering plugin instance: CapacitorCookies
+12-27 15:07:34.930  2055  2055 D Capacitor: Registering plugin instance: WebView
+12-27 15:07:34.932  2055  2055 D Capacitor: Registering plugin instance: CapacitorHttp
+12-27 15:07:34.935  2055  2055 D Capacitor: Registering plugin instance: NavBar
+12-27 15:07:34.937  2055  2055 D Capacitor: Registering plugin instance: App
+12-27 15:07:34.943  2055  2055 D Capacitor: Registering plugin instance: Filesystem
+12-27 15:07:34.944  2055  2055 D Capacitor: Registering plugin instance: Share
+12-27 15:07:34.951  2145  2145 I cr_WebViewApkApp: Launched version=101.0.4951.61 minSdkVersion=23 isBundle=false processName=com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-27 15:07:34.952  2055  2055 D Capacitor: Registering plugin instance: StatusBar
+12-27 15:07:34.958   555   584 I ActivityManager: Start proc 2182:com.android.webview:webview_apk/u0a89 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-27 15:07:34.969  2055  2055 V Capacitor/StatusBarPlugin: Notifying listeners for event statusBarOverlayChanged
+12-27 15:07:34.969  2055  2055 D Capacitor/StatusBarPlugin: No listeners found for event statusBarOverlayChanged
+12-27 15:07:34.969  2055  2055 V Capacitor/StatusBarPlugin: Notifying listeners for event statusBarOverlayChanged
+12-27 15:07:34.969  2055  2055 D Capacitor/StatusBarPlugin: No listeners found for event statusBarOverlayChanged
+12-27 15:07:34.983  2055  2055 W Capacitor: Unable to read file at path public/plugins
+12-27 15:07:34.988  2055  2055 D Capacitor: Loading app at https://localhost
+12-27 15:07:35.030  2055  2133 W m.filebound.app: Accessing hidden method Landroid/media/AudioManager;->getOutputLatency(I)I (unsupported, reflection, allowed)
+12-27 15:07:35.047  2055  2055 D Capacitor: App started
+12-27 15:07:35.051  2055  2055 D Capacitor/AppPlugin: Firing change: true
+12-27 15:07:35.051  2055  2055 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+12-27 15:07:35.051  2055  2055 D Capacitor/AppPlugin: No listeners found for event appStateChange
+12-27 15:07:35.051  2055  2055 D Capacitor: App resumed
+12-27 15:07:35.118   555   848 D CoreBackPreview: Window{2d3cdf8 u0 com.filebound.app/com.filebound.app.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d92c136, mPriority=0}
+12-27 15:07:35.143  2182  2223 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-SystemWebView.apk-default-495156106:82)
+12-27 15:07:35.179  2055  2128 D Capacitor: Handling local request: https://localhost/
+12-27 15:07:35.218  2182  2223 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-SystemWebView.apk-default-495156106:82)
+12-27 15:07:35.219  2182  2223 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-SystemWebView.apk-default-495156106:82)
+12-27 15:07:35.605   555   572 W ziparchive: Unable to open '/data/app/~~EP2_YdmglfS-YtFHCHBMHg==/com.filebound.app-PblBFvwgGsL_iQHIjr8mPA==/base.dm': No such file or directory
+12-27 15:07:35.607   555   572 I ActivityTaskManager: Displayed com.filebound.app/.MainActivity: +1s869ms
+12-27 15:07:35.753   555   605 I AppsFilter: interaction: PackageSetting{bde55ad com.filebound.app/10126} -> PackageSetting{c9360e2 com.android.camera2/10094} BLOCKED
+12-27 15:07:35.753   555   605 I AppsFilter: interaction: PackageSetting{bde55ad com.filebound.app/10126} -> PackageSetting{3114c73 com.android.calendar/10093} BLOCKED
+12-27 15:07:35.753   555   605 I AppsFilter: interaction: PackageSetting{bde55ad com.filebound.app/10126} -> PackageSetting{79ac730 com.android.gallery3d/10099} BLOCKED
+12-27 15:07:35.753   555   605 I AppsFilter: interaction: PackageSetting{bde55ad com.filebound.app/10126} -> PackageSetting{4b79fa9 com.android.inputmethod.latin/10090} BLOCKED
+12-27 15:07:35.753   555   605 I AppsFilter: interaction: PackageSetting{bde55ad com.filebound.app/10126} -> PackageSetting{a8aa92e com.android.cellbroadcastreceiver.module/10125} BLOCKED
+12-27 15:07:35.753   555   605 I AppsFilter: interaction: PackageSetting{bde55ad com.filebound.app/10126} -> PackageSetting{42a3ccf com.android.remoteprovisioner/10106} BLOCKED
+12-27 15:07:36.117  2261  2261 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:07:36.139  2261  2261 I AndroidRuntime: Using default boot image
+12-27 15:07:36.139  2261  2261 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:07:36.193   555   569 W InputManager-JNI: Input channel object '42245f7 Splash Screen com.filebound.app (client)' was disposed without first being removed with the input manager!
+12-27 15:07:36.214   555  1414 D CoreBackPreview: Window{42245f7 u0 Splash Screen com.filebound.app EXITING}: Setting back callback null
+12-27 15:07:36.272  2055  2132 D Capacitor: Handling local request: https://localhost/app/index.html
+12-27 15:07:36.473  2261  2261 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:07:36.474  2055  2128 D Capacitor: Handling local request: https://localhost/_astro/Layout.CVln5p7Y.css
+12-27 15:07:36.478  2055  2129 D Capacitor: Handling local request: https://localhost/icon.svg
+12-27 15:07:36.686  2055  2132 D Capacitor: Handling local request: https://localhost/_astro/fraunces-latin-wght-normal.C_9eyBM5.woff2
+12-27 15:07:36.687  2055  2129 D Capacitor: Handling local request: https://localhost/_astro/inter-latin-wght-normal.CPo4TwZS.woff2
+12-27 15:07:36.733  2055  2129 D Capacitor: Handling local request: https://localhost/_astro/App.DWAcQoFs.js
+12-27 15:07:36.734  2055  2129 D Capacitor: Handling local request: https://localhost/_astro/client.CRcH24xP.js
+12-27 15:07:36.827  2055  2128 D Capacitor: Handling local request: https://localhost/_astro/back-guard.CrZJWQ0L.js
+12-27 15:07:36.834  2055  2128 D Capacitor: Handling local request: https://localhost/_astro/index.BF06b7nT.js
+12-27 15:07:36.835  2055  2128 D Capacitor: Handling local request: https://localhost/_astro/save.CMQXPdOr.js
+12-27 15:07:37.368  2145  2145 W ziparchive: Unable to open '/data/app/~~EP2_YdmglfS-YtFHCHBMHg==/com.filebound.app-PblBFvwgGsL_iQHIjr8mPA==/base.dm': No such file or directory
+12-27 15:07:37.368  2145  2145 W ziparchive: Unable to open '/data/app/~~EP2_YdmglfS-YtFHCHBMHg==/com.filebound.app-PblBFvwgGsL_iQHIjr8mPA==/base.dm': No such file or directory
+12-27 15:07:39.645   555   575 W WindowManager: Force clearing freeze: ActivityRecord{60b3746 u0 com.filebound.app/.MainActivity} t9}
+12-27 15:07:39.646   555   575 I WindowManager: Screen frozen for +2s166ms due to ActivityRecord{60b3746 u0 com.filebound.app/.MainActivity} t9}
+12-27 15:07:39.820   555   575 W WindowManager: Force clearing orientation change: Window{2d3cdf8 u0 com.filebound.app/com.filebound.app.MainActivity}
+12-27 15:07:40.150  2055  2055 E Capacitor/Console: File: https://localhost/_astro/save.CMQXPdOr.js - Line 1 - Msg: Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.
+12-27 15:07:40.154  2055  2055 E Capacitor: JavaScript Error: {"type":"js.error","error":{"message":"Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.","url":"https://localhost/_astro/client.CRcH24xP.js","line":8,"col":32323,"errorObject":"{}"}}
+12-27 15:07:40.154  2055  2055 E Capacitor/Console: File: https://localhost/_astro/client.CRcH24xP.js - Line 8 - Msg: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.
+12-27 15:07:40.154  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 55118439, pluginId: Filesystem, methodName: readdir
+12-27 15:07:40.157  2055  2055 V Capacitor: callback: 55118439, pluginId: Filesystem, methodName: readdir, methodData: {"path":"FileBound","directory":"DOCUMENTS"}
+12-27 15:07:40.157  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 55118440, pluginId: StatusBar, methodName: setStyle
+12-27 15:07:40.162  2055  2055 V Capacitor: callback: 55118440, pluginId: StatusBar, methodName: setStyle, methodData: {"style":"DARK"}
+12-27 15:07:40.162  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 55118441, pluginId: StatusBar, methodName: setBackgroundColor
+12-27 15:07:40.162  2055  2055 V Capacitor: callback: 55118441, pluginId: StatusBar, methodName: setBackgroundColor, methodData: {"color":"#F3F1EC"}
+12-27 15:07:40.163  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 55118442, pluginId: NavBar, methodName: setNavigationBar
+12-27 15:07:40.163  2055  2055 V Capacitor: callback: 55118442, pluginId: NavBar, methodName: setNavigationBar, methodData: {"color":"#FBFAF6","dark":false}
+12-27 15:07:40.163  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 55118443, pluginId: App, methodName: addListener
+12-27 15:07:40.163  2055  2055 V Capacitor: callback: 55118443, pluginId: App, methodName: addListener, methodData: {"eventName":"backButton"}
+12-27 15:07:40.163  2055  2129 D Capacitor: Handling local request: https://localhost/favicon.svg
+12-27 15:07:40.263  2055  2055 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+12-27 15:07:40.264  2055  2055 V Capacitor/AppPlugin: Notifying listeners for event pause
+12-27 15:07:40.264  2055  2055 D Capacitor/AppPlugin: No listeners found for event pause
+12-27 15:07:40.264  2055  2055 D Capacitor: App paused
+12-27 15:07:40.301  2055  2055 D Capacitor/AppPlugin: Firing change: false
+12-27 15:07:40.301  2055  2055 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+12-27 15:07:40.301  2055  2055 D Capacitor/AppPlugin: No listeners found for event appStateChange
+12-27 15:07:40.302  2055  2055 D Capacitor: App stopped
+12-27 15:07:40.302  2055  2055 D Capacitor: Saving instance state!
+12-27 15:07:40.304  2055  2055 D Capacitor: App destroyed
+12-27 15:07:40.305   555  2319 D CoreBackPreview: Window{2d3cdf8 u0 com.filebound.app/com.filebound.app.MainActivity}: Setting back callback null
+12-27 15:07:40.344   555  2319 W InputManager-JNI: Input channel object '2d3cdf8 com.filebound.app/com.filebound.app.MainActivity (client)' was disposed without first being removed with the input manager!
+12-27 15:07:40.379  2055  2055 D Capacitor: Starting BridgeActivity
+12-27 15:07:40.382  2055  2055 D Capacitor: Registering plugin instance: CapacitorCookies
+12-27 15:07:40.382  2055  2055 D Capacitor: Registering plugin instance: WebView
+12-27 15:07:40.383  2055  2055 D Capacitor: Registering plugin instance: CapacitorHttp
+12-27 15:07:40.383  2055  2055 D Capacitor: Registering plugin instance: NavBar
+12-27 15:07:40.384  2055  2055 D Capacitor: Registering plugin instance: App
+12-27 15:07:40.384  2055  2055 D Capacitor: Registering plugin instance: Filesystem
+12-27 15:07:40.385  2055  2055 D Capacitor: Registering plugin instance: Share
+12-27 15:07:40.386  2055  2055 D Capacitor: Registering plugin instance: StatusBar
+12-27 15:07:40.389  2055  2055 V Capacitor/StatusBarPlugin: Notifying listeners for event statusBarOverlayChanged
+12-27 15:07:40.389  2055  2055 D Capacitor/StatusBarPlugin: No listeners found for event statusBarOverlayChanged
+12-27 15:07:40.390  2055  2055 V Capacitor/StatusBarPlugin: Notifying listeners for event statusBarOverlayChanged
+12-27 15:07:40.390  2055  2055 D Capacitor/StatusBarPlugin: No listeners found for event statusBarOverlayChanged
+12-27 15:07:40.396  2055  2055 W Capacitor: Unable to read file at path public/plugins
+12-27 15:07:40.398  2055  2055 D Capacitor: Loading app at https://localhost
+12-27 15:07:40.403  2055  2128 D Capacitor: Handling local request: https://localhost/
+12-27 15:07:40.410  2055  2055 D Capacitor: App started
+12-27 15:07:40.411  2055  2055 D Capacitor/AppPlugin: Firing change: true
+12-27 15:07:40.412  2055  2055 V Capacitor/AppPlugin: Notifying listeners for event appStateChange
+12-27 15:07:40.412  2055  2055 D Capacitor/AppPlugin: No listeners found for event appStateChange
+12-27 15:07:40.412  2055  2055 D Capacitor: App resumed
+12-27 15:07:40.415   555  2319 D CoreBackPreview: Window{dc134ee u0 com.filebound.app/com.filebound.app.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@c8df81c, mPriority=0}
+12-27 15:07:40.439  2261  2261 D AndroidRuntime: Shutting down VM
+12-27 15:07:40.443  2055  2128 D Capacitor: Handling local request: https://localhost/sw.js
+12-27 15:07:40.509  2055  2127 D Capacitor: Handling local request: https://localhost/app/index.html
+12-27 15:07:40.512   555  1568 I WindowManager: finishDrawing of relaunch: Window{dc134ee u0 com.filebound.app/com.filebound.app.MainActivity} 2867ms
+12-27 15:07:40.516  2055  2055 W cr_AwContents: 	at org.chromium.android_webview.AwContents.l(chromium-SystemWebView.apk-default-495156106:1728)
+12-27 15:07:40.516  2055  2055 W cr_AwContents: 	at org.chromium.android_webview.AwContents.g(chromium-SystemWebView.apk-default-495156106:3002)
+12-27 15:07:40.516  2055  2055 W cr_AwContents: 	at com.android.webview.chromium.WebViewChromium.evaluateJavaScript(chromium-SystemWebView.apk-default-495156106:780)
+12-27 15:07:40.516  2055  2055 W cr_AwContents: 	at com.getcapacitor.cordova.MockCordovaWebViewImpl.lambda$eval$0(MockCordovaWebViewImpl.java:189)
+12-27 15:07:40.516  2055  2055 W cr_AwContents: 	at com.getcapacitor.cordova.MockCordovaWebViewImpl.$r8$lambda$4KdV8CYlWQxu6zbahMKlKsvDFpM(Unknown Source:0)
+12-27 15:07:40.516  2055  2055 W cr_AwContents: 	at com.getcapacitor.cordova.MockCordovaWebViewImpl$$ExternalSyntheticLambda1.run(D8$$SyntheticClass:0)
+12-27 15:07:40.532  2055  2127 D Capacitor: Handling local request: https://localhost/_astro/Layout.CVln5p7Y.css
+12-27 15:07:40.534  2055  2127 D Capacitor: Handling local request: https://localhost/icon.svg
+12-27 15:07:40.553  2055  2128 D Capacitor: Handling local request: https://localhost/_astro/App.DWAcQoFs.js
+12-27 15:07:40.560  2055  2128 D Capacitor: Handling local request: https://localhost/_astro/fraunces-latin-wght-normal.C_9eyBM5.woff2
+12-27 15:07:40.560  2055  2128 D Capacitor: Handling local request: https://localhost/_astro/inter-latin-wght-normal.CPo4TwZS.woff2
+12-27 15:07:40.563  2055  2441 D Capacitor: Handling local request: https://localhost/_astro/client.CRcH24xP.js
+12-27 15:07:40.577  2055  2132 D Capacitor: Handling local request: https://localhost/
+12-27 15:07:40.577  2055  2134 D Capacitor: Handling local request: https://localhost/app/
+12-27 15:07:40.581  2055  2132 D Capacitor: Handling local request: https://localhost/icons/icon-192.png
+12-27 15:07:40.582  2055  2132 D Capacitor: Handling local request: https://localhost/icons/icon-512.png
+12-27 15:07:40.586  2055  2132 D Capacitor: Handling local request: https://localhost/privacy/
+12-27 15:07:40.586  2055  2132 D Capacitor: Handling local request: https://localhost/about/
+12-27 15:07:40.588  2055  2129 D Capacitor: Handling local request: https://localhost/apple-touch-icon.png
+12-27 15:07:40.605  2055  2128 D Capacitor: Handling local request: https://localhost/offline/
+12-27 15:07:40.607  2055  2128 D Capacitor: Handling local request: https://localhost/manifest.webmanifest
+12-27 15:07:40.609  2055  2128 D Capacitor: Handling local request: https://localhost/favicon.svg
+12-27 15:07:40.628  2055  2128 D Capacitor: Handling local request: https://localhost/icon.svg
+12-27 15:07:40.650  2055  2447 D ProfileInstaller: Installing profile for com.filebound.app
+12-27 15:07:40.682  2055  2127 D Capacitor: Handling local request: https://localhost/_astro/back-guard.CrZJWQ0L.js
+12-27 15:07:40.682  2055  2441 D Capacitor: Handling local request: https://localhost/_astro/index.BF06b7nT.js
+12-27 15:07:40.684  2055  2127 D Capacitor: Handling local request: https://localhost/_astro/save.CMQXPdOr.js
+12-27 15:07:40.694  2055  2127 D Capacitor: Handling local request: https://localhost/favicon.svg
+12-27 15:07:40.728  2055  2128 D Capacitor: Handling local request: https://localhost/icon.svg
+12-27 15:07:41.086  2055  2055 E Capacitor/Console: File: https://localhost/_astro/save.CMQXPdOr.js - Line 1 - Msg: Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.
+12-27 15:07:41.086  2055  2055 E Capacitor: JavaScript Error: {"type":"js.error","error":{"message":"Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.","url":"https://localhost/_astro/client.CRcH24xP.js","line":8,"col":32323,"errorObject":"{}"}}
+12-27 15:07:41.087  2055  2055 E Capacitor/Console: File: https://localhost/_astro/client.CRcH24xP.js - Line 8 - Msg: Uncaught Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.
+12-27 15:07:41.087  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 15326956, pluginId: Filesystem, methodName: readdir
+12-27 15:07:41.087  2055  2055 V Capacitor: callback: 15326956, pluginId: Filesystem, methodName: readdir, methodData: {"path":"FileBound","directory":"DOCUMENTS"}
+12-27 15:07:41.087  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 15326957, pluginId: StatusBar, methodName: setStyle
+12-27 15:07:41.087  2055  2055 V Capacitor: callback: 15326957, pluginId: StatusBar, methodName: setStyle, methodData: {"style":"DARK"}
+12-27 15:07:41.089  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 15326958, pluginId: StatusBar, methodName: setBackgroundColor
+12-27 15:07:41.089  2055  2055 V Capacitor: callback: 15326958, pluginId: StatusBar, methodName: setBackgroundColor, methodData: {"color":"#F3F1EC"}
+12-27 15:07:41.090  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 15326959, pluginId: NavBar, methodName: setNavigationBar
+12-27 15:07:41.090  2055  2055 V Capacitor: callback: 15326959, pluginId: NavBar, methodName: setNavigationBar, methodData: {"color":"#FBFAF6","dark":false}
+12-27 15:07:41.091  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 15326960, pluginId: App, methodName: addListener
+12-27 15:07:41.091  2055  2055 V Capacitor: callback: 15326960, pluginId: App, methodName: addListener, methodData: {"eventName":"backButton"}
+12-27 15:07:41.274  2055  2055 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+12-27 15:07:41.299  2055  2055 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+12-27 15:07:41.299  2055  2055 I Capacitor/Console: File:  - Line 333 - Msg: undefined
+12-27 15:07:41.319  2055  2055 D Capacitor: Sending plugin error: {"save":false,"callbackId":"15326956","pluginId":"Filesystem","methodName":"readdir","success":false,"error":{"message":"'readdir' failed because file at '\/storage\/emulated\/0\/Documents\/FileBound\/' does not exist.","code":"OS-PLUG-FILE-0008"}}
+12-27 15:07:41.330  2055  2055 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 15326961, pluginId: Filesystem, methodName: readdir
+12-27 15:07:41.330  2055  2055 V Capacitor: callback: 15326961, pluginId: Filesystem, methodName: readdir, methodData: {"path":"FileBound","directory":"EXTERNAL"}
+12-27 15:07:41.598  2055  2055 D Capacitor: Sending plugin error: {"save":false,"callbackId":"15326961","pluginId":"Filesystem","methodName":"readdir","success":false,"error":{"message":"'readdir' failed because file at '\/storage\/emulated\/0\/Android\/data\/com.filebound.app\/files\/FileBound\/' does not exist.","code":"OS-PLUG-FILE-0008"}}
+12-27 15:07:46.373  2496  2496 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:07:46.376  2496  2496 I AndroidRuntime: Using default boot image
+12-27 15:07:46.376  2496  2496 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:07:46.448  2496  2496 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:07:47.467  2496  2496 D AndroidRuntime: Shutting down VM
+12-27 15:07:53.342  2518  2518 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:07:53.345  2518  2518 I AndroidRuntime: Using default boot image
+12-27 15:07:53.345  2518  2518 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:07:53.417  2518  2518 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:07:54.441  2518  2518 D AndroidRuntime: Shutting down VM
+12-27 15:08:01.402  2554  2554 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:01.404  2554  2554 I AndroidRuntime: Using default boot image
+12-27 15:08:01.404  2554  2554 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:01.476  2554  2554 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:02.494  2554  2554 D AndroidRuntime: Shutting down VM
+12-27 15:08:06.433  2577  2577 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:06.435  2577  2577 I AndroidRuntime: Using default boot image
+12-27 15:08:06.435  2577  2577 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:06.506  2577  2577 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:07.523  2577  2577 D AndroidRuntime: Shutting down VM
+12-27 15:08:11.416  2594  2594 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:11.418  2594  2594 I AndroidRuntime: Using default boot image
+12-27 15:08:11.419  2594  2594 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:11.491  2594  2594 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:12.507  2594  2594 D AndroidRuntime: Shutting down VM
+12-27 15:08:20.403  2611  2611 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:20.405  2611  2611 I AndroidRuntime: Using default boot image
+12-27 15:08:20.405  2611  2611 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:20.478  2611  2611 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:21.493  2611  2611 D AndroidRuntime: Shutting down VM
+12-27 15:08:27.386  2637  2637 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:27.388  2637  2637 I AndroidRuntime: Using default boot image
+12-27 15:08:27.388  2637  2637 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:27.460  2637  2637 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:28.477  2637  2637 D AndroidRuntime: Shutting down VM
+12-27 15:08:32.394  2653  2653 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:32.396  2653  2653 I AndroidRuntime: Using default boot image
+12-27 15:08:32.396  2653  2653 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:32.468  2653  2653 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:33.483  2653  2653 D AndroidRuntime: Shutting down VM
+12-27 15:08:37.409  2670  2670 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:37.411  2670  2670 I AndroidRuntime: Using default boot image
+12-27 15:08:37.411  2670  2670 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:37.484  2670  2670 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:38.506  2670  2670 D AndroidRuntime: Shutting down VM
+12-27 15:08:42.438  2691  2691 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:42.441  2691  2691 I AndroidRuntime: Using default boot image
+12-27 15:08:42.441  2691  2691 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:42.512  2691  2691 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:43.528  2691  2691 D AndroidRuntime: Shutting down VM
+12-27 15:08:47.441  2707  2707 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:47.443  2707  2707 I AndroidRuntime: Using default boot image
+12-27 15:08:47.443  2707  2707 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:47.515  2707  2707 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:48.533  2707  2707 D AndroidRuntime: Shutting down VM
+12-27 15:08:49.728  2055  2064 I m.filebound.app: Compiler allocated 4533KB to compile void android.view.ViewRootImpl.performTraversals()
+12-27 15:08:52.822  2728  2728 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:52.825  2728  2728 I AndroidRuntime: Using default boot image
+12-27 15:08:52.825  2728  2728 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:52.896  2728  2728 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:53.911  2728  2728 D AndroidRuntime: Shutting down VM
+12-27 15:08:58.799  2754  2754 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-27 15:08:58.801  2754  2754 I AndroidRuntime: Using default boot image
+12-27 15:08:58.801  2754  2754 I AndroidRuntime: Leaving lock profiling enabled
+12-27 15:08:58.873  2754  2754 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-27 15:08:59.891  2754  2754 D AndroidRuntime: Shutting down VM
