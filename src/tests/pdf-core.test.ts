@@ -8,8 +8,16 @@ import {
   organizePdf,
   probePdf,
   reorderPdfPages,
+  loadPdf,
+  isImageOnlyPdf,
 } from '../lib/pdf';
-import { makeTextPdf, pageShapes } from './helpers';
+import {
+  makeFormWrappedImagePdf,
+  makeMixedPdf,
+  makeNoiseImagePdf,
+  makeTextPdf,
+  pageShapes,
+} from './helpers';
 
 // Distinct widths identify pages after structural operations.
 const SPEC = [
@@ -23,13 +31,44 @@ describe('probePdf', () => {
   it('reports page count for a plain PDF', async () => {
     const bytes = await makeTextPdf(SPEC);
     const info = await probePdf(bytes);
-    expect(info).toMatchObject({ pageCount: 4, isEncrypted: false, needsPassword: false });
+    expect(info).toMatchObject({
+      pageCount: 4,
+      isEncrypted: false,
+      needsPassword: false,
+      isImageOnly: false,
+    });
   });
 
   it('rejects non-PDF bytes with a friendly error', async () => {
     await expect(probePdf(new TextEncoder().encode('not a pdf at all'))).rejects.toThrow(
       /valid PDF|damaged/i,
     );
+  });
+});
+
+describe('isImageOnlyPdf', () => {
+  it('true for an image-only synthetic fixture (also via probePdf)', async () => {
+    const bytes = await makeNoiseImagePdf(2, 400, 500);
+    expect(isImageOnlyPdf(await loadPdf(bytes))).toBe(true);
+    expect((await probePdf(bytes)).isImageOnly).toBe(true);
+  });
+
+  it('true when images are drawn through Form XObjects (challan-like)', async () => {
+    const bytes = await makeFormWrappedImagePdf();
+    expect(isImageOnlyPdf(await loadPdf(bytes))).toBe(true);
+    expect((await probePdf(bytes)).isImageOnly).toBe(true);
+  });
+
+  it('false for a text PDF', async () => {
+    const bytes = await makeTextPdf([{ text: 'real text', width: 612, height: 792 }]);
+    expect(isImageOnlyPdf(await loadPdf(bytes))).toBe(false);
+    expect((await probePdf(bytes)).isImageOnly).toBe(false);
+  });
+
+  it('false for a mixed image + text PDF', async () => {
+    const bytes = await makeMixedPdf();
+    expect(isImageOnlyPdf(await loadPdf(bytes))).toBe(false);
+    expect((await probePdf(bytes)).isImageOnly).toBe(false);
   });
 });
 

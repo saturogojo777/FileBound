@@ -15,6 +15,8 @@ export interface PdfEntry {
   pageCount: number | null;
   isEncrypted: boolean;
   needsPassword: boolean;
+  /** Scanned, image-only document (see probePdf.isImageOnly). */
+  isImageOnly: boolean;
   /** Verified password, kept only in memory for this session. */
   password?: string;
   /** Intake error (not a PDF, damaged, …) — entry is unusable. */
@@ -40,6 +42,7 @@ export async function makePdfEntry(file: File): Promise<PdfEntry> {
     pageCount: null,
     isEncrypted: false,
     needsPassword: false,
+    isImageOnly: false,
   };
   try {
     const info = await probePdf(bytes, file.size);
@@ -48,6 +51,7 @@ export async function makePdfEntry(file: File): Promise<PdfEntry> {
       pageCount: info.pageCount,
       isEncrypted: info.isEncrypted,
       needsPassword: info.needsPassword,
+      isImageOnly: info.isImageOnly,
       warning: info.warning,
     };
   } catch (err) {
@@ -67,6 +71,7 @@ export async function unlockEntry(entry: PdfEntry, password: string): Promise<Pd
     pageCount: info.pageCount,
     isEncrypted: info.isEncrypted,
     needsPassword: false,
+    isImageOnly: info.isImageOnly,
     password,
     error: undefined,
   };

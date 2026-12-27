@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
 import { createCanvas } from '@napi-rs/canvas';
-import { PDFDocument, StandardFonts, degrees, rgb } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFName, StandardFonts, degrees, rgb } from '@cantoo/pdf-lib';
 import type { GsModuleLike } from '../lib/compress';
 
 export interface TextPageSpec {
@@ -85,6 +85,43 @@ export async function makeNoiseImagePdf(
     const page = doc.addPage([612, 792]);
     page.drawImage(embedded, { x: 0, y: 0, width: 612, height: 792 });
   }
+  return doc.save();
+}
+
+/** Mixed fixture: one page drawing both an image and real text. */
+export async function makeMixedPdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const embedded = await doc.embedJpg(TINY_JPEG);
+  const page = doc.addPage([612, 792]);
+  page.drawImage(embedded, { x: 0, y: 0, width: 612, height: 792 });
+  page.drawText('mixed content', { x: 40, y: 700, size: 16, font, color: rgb(0, 0, 0) });
+  return doc.save();
+}
+
+/**
+ * Challan-like fixture: the page image is drawn only through a Form
+ * XObject (page content invokes the form; the form invokes the image).
+ */
+export async function makeFormWrappedImagePdf(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  const embedded = await doc.embedJpg(TINY_JPEG);
+  const page = doc.addPage([612, 792]);
+  const ctx = doc.context;
+  const formResources = ctx.obj({
+    XObject: ctx.obj({ Im1: embedded.ref }),
+  }) as PDFDict;
+  const formStream = ctx.flateStream('q\n612 0 0 792 0 0 cm\n/Im1 Do\nQ\n');
+  formStream.dict.set(PDFName.of('Type'), PDFName.of('XObject'));
+  formStream.dict.set(PDFName.of('Subtype'), PDFName.of('Form'));
+  formStream.dict.set(PDFName.of('BBox'), ctx.obj([0, 0, 612, 792]));
+  formStream.dict.set(PDFName.of('Resources'), formResources);
+  const formRef = ctx.register(formStream);
+  page.node.set(
+    PDFName.of('Resources'),
+    ctx.obj({ XObject: ctx.obj({ Fm1: formRef }) }) as PDFDict,
+  );
+  page.node.set(PDFName.of('Contents'), ctx.register(ctx.flateStream('q\n/Fm1 Do\nQ\n')));
   return doc.save();
 }
 

@@ -339,6 +339,7 @@ export function ProcessingProgress({
   stepLabel,
   fraction,
   detail,
+  warning,
   onCancel,
 }: {
   fileName: string;
@@ -350,6 +351,8 @@ export function ProcessingProgress({
   fraction: number | null;
   /** Optional secondary line (target-mode ladder detail). */
   detail?: string | null;
+  /** Optional warning shown under the step label (e.g. scanned-document notice). */
+  warning?: string | null;
   onCancel: () => void;
 }) {
   const [seconds, setSeconds] = useState(0);
@@ -415,6 +418,12 @@ export function ProcessingProgress({
         </p>
       </div>
       {pct !== null && <p className="mt-1 text-right text-xs text-ink/50 tabular-nums">{pct}%</p>}
+
+      {warning && (
+        <div className="mt-4 text-left">
+          <Notice tone="warn">{warning}</Notice>
+        </div>
+      )}
 
       <div className="mt-10">
         {confirming ? (

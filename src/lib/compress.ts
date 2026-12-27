@@ -53,6 +53,50 @@ export const TARGET_LADDER: GsVariant[] = [
   { kind: 'custom', dpi: 24, jpegQuality: 12 },
 ];
 
+/**
+ * Ladder for scanned, image-only documents (probe.isImageOnly): a
+ * high-resolution first rung (200 dpi at JPEG 70 — near the eBook
+ * preset's JPEG quality) so a generous target still meets a scan at
+ * readable resolution, then the standard ladder unchanged.
+ */
+export const IMAGE_ONLY_TARGET_LADDER: GsVariant[] = [
+  { kind: 'custom', dpi: 200, jpegQuality: 70 },
+  ...TARGET_LADDER,
+];
+
+/** The ladder a document actually walks, chosen by its content type. */
+export function ladderFor(isImageOnly: boolean): GsVariant[] {
+  return isImageOnly ? IMAGE_ONLY_TARGET_LADDER : TARGET_LADDER;
+}
+
+/** Effective resolution of a rung in dpi (preset dpi for named presets). */
+export function effectiveDpi(variant: GsVariant): number {
+  return variant.kind === 'preset' ? GS_QUALITY_INFO[variant.quality].dpi : variant.dpi;
+}
+
+/** Shown on the processing and success screens for scanned documents
+ * once the ladder reaches the Screen rung or below. */
+export const SCANNED_WARNING_TEXT =
+  'This is a scanned document. Text may become hard to read at this size.';
+
+/** How the Screen rung is labelled for scanned documents: usable, but
+ * borderline — never presented as plainly "readable". */
+export const SCREEN_SCANNED_NOTE = 'borderline, usable';
+
+/**
+ * The scanned-document warning applies only to image-only files and
+ * only at the Screen rung or lower (dpi at or below Screen's 72): the
+ * 200 dpi and eBook rungs of a scan do not warn, and text PDFs never do.
+ */
+export function needsScannedWarning(isImageOnly: boolean, dpi: number): boolean {
+  return isImageOnly && dpi <= GS_QUALITY_INFO.screen.dpi;
+}
+
+/** True for the Screen rung of a scanned document (see SCREEN_SCANNED_NOTE). */
+export function isBorderlineScreenRung(isImageOnly: boolean, dpi: number): boolean {
+  return isImageOnly && dpi === GS_QUALITY_INFO.screen.dpi;
+}
+
 /** Minimal Emscripten Ghostscript module surface we depend on. */
 export interface GsModuleLike {
   FS: {
@@ -233,6 +277,8 @@ export function pickSmaller(
 export interface TargetAttempt {
   label: string;
   size: number;
+  /** Effective resolution of the rung that produced this attempt. */
+  dpi: number;
 }
 
 export interface TargetResult {
@@ -242,47 +288,31 @@ export interface TargetResult {
   engine: SmallerResult['engine'];
   /** Every rung actually tried, in order (for progress UI). */
   attempts: TargetAttempt[];
+  /** True when the input was an image-only (scanned) document. */
+  isImageOnly: boolean;
 }
 
 /** A ladder rung the engine is about to execute (progress UI). */
 export interface RungInfo {
-  /** Index into TARGET_LADDER. */
+  /** Index into the ladder being walked (ladderFor(probe.isImageOnly)). */
   index: number;
-  /** Total rungs in the ladder. */
+  /** Total rungs in that ladder. */
   total: number;
   label: string;
+  /** Effective resolution of this rung. */
+  dpi: number;
+  /** True when the input is image-only (drives the scanned warning). */
+  isImageOnly: boolean;
+  /** True when the scanned-document warning applies to this rung. */
+  scannedWarning: boolean;
 }
 
 /**
- * Best-case output size of each rung relative to the first (eBook) rung,
- * measured on 1/5/20 MB noise-image PDFs (six files, real Ghostscript):
- * even in the most favourable observed case a rung never shrank below
- * these fractions of the eBook size. After the first rung is measured,
- * any later rung whose BEST case still exceeds the target cannot
- * possibly fit, so the ladder may jump straight to the first rung that
- * could fit. Measured sizes are non-monotonic across rungs (the 45dpi
- * rung often produces the largest output), which is exactly why the jump uses
- * best-case bounds rather than averages.
- */
-const RUNG_BEST_CASE_RATIO = [1, 0.07, 0.077, 0.19, 0.095, 0.054];
-
-/**
- * Next rung index to execute after measuring rung `fromIndex` at
- * `measuredSize` bytes against `targetBytes`. Returns the first later
- * rung that could fit even in its best observed case; if none could,
- * goes straight to the strongest rung (the smallest candidate decides
- * the result either way, so intermediate rungs add only time).
- */
-export function planNextRung(fromIndex: number, measuredSize: number, targetBytes: number): number {
-  for (let j = fromIndex + 1; j < TARGET_LADDER.length; j++) {
-    if (RUNG_BEST_CASE_RATIO[j] * measuredSize <= targetBytes) return j;
-  }
-  return TARGET_LADDER.length - 1;
-}
-
-/**
- * Compress toward a target byte size: walk TARGET_LADDER from best
- * quality down and stop at the first rung that fits. If no rung fits,
+ * Compress toward a target byte size: walk the ladder (ladderFor —
+ * the image-only ladder for scanned documents, the standard ladder
+ * otherwise) from best quality down, in order, stopping at the first
+ * rung that fits. The ladder never jumps: every rung is attempted in
+ * sequence until one fits or the ladder is exhausted. If no rung fits,
  * the smallest result (vs the lossless repack and the original, via
  * pickSmaller) is returned with `reached: false` so the UI can say so
  * plainly. The engine is initialised once and reused across rungs.
@@ -305,7 +335,13 @@ export async function compressToTarget(
     throw new FileBoundError('PASSWORD_REQUIRED', PASSWORD_FIRST_MESSAGE);
   }
   if (bytes.byteLength <= targetBytes) {
-    return { bytes, reached: true, engine: 'original', attempts: [] };
+    return {
+      bytes,
+      reached: true,
+      engine: 'original',
+      attempts: [],
+      isImageOnly: probe.isImageOnly,
+    };
   }
   let gs: GsModuleLike;
   try {
@@ -316,20 +352,24 @@ export async function compressToTarget(
       `The compression engine couldn’t start. (${err instanceof Error ? err.message : String(err)})`,
     );
   }
+  const ladder = ladderFor(probe.isImageOnly);
   const attempts: TargetAttempt[] = [];
   const candidates: { bytes: Uint8Array; engine: SmallerResult['engine'] }[] = [];
   let nextIndex = 0;
-  let planned = false;
-  while (nextIndex < TARGET_LADDER.length) {
+  while (nextIndex < ladder.length) {
     const index = nextIndex;
-    const variant = TARGET_LADDER[index];
+    const variant = ladder[index];
+    const dpi = effectiveDpi(variant);
     if (opts.isCancelled?.()) {
       throw new FileBoundError('CANCELLED', 'Compression cancelled.');
     }
     opts.onRung?.({
       index,
-      total: TARGET_LADDER.length,
+      total: ladder.length,
       label: variantLabel(variant),
+      dpi,
+      isImageOnly: probe.isImageOnly,
+      scannedWarning: needsScannedWarning(probe.isImageOnly, dpi),
     });
     let out: Uint8Array;
     try {
@@ -339,22 +379,21 @@ export async function compressToTarget(
       nextIndex = index + 1;
       continue;
     }
-    const attempt: TargetAttempt = { label: variantLabel(variant), size: out.byteLength };
+    const attempt: TargetAttempt = { label: variantLabel(variant), size: out.byteLength, dpi };
     attempts.push(attempt);
     candidates.push({ bytes: out, engine: 'ghostscript' });
     opts.onAttempt?.(attempt);
     if (out.byteLength <= targetBytes) {
-      return { bytes: out, reached: true, engine: 'ghostscript', attempts };
+      return {
+        bytes: out,
+        reached: true,
+        engine: 'ghostscript',
+        attempts,
+        isImageOnly: probe.isImageOnly,
+      };
     }
-    if (!planned) {
-      // First measurement in hand: jump past rungs that cannot fit even
-      // in their best observed case (see planNextRung). One-shot — after
-      // the jump the ladder walks sequentially again.
-      planned = true;
-      nextIndex = planNextRung(index, out.byteLength, targetBytes);
-    } else {
-      nextIndex = index + 1;
-    }
+    // Always advance in order — the ladder never jumps or skips a rung.
+    nextIndex = index + 1;
   }
   try {
     candidates.push({ bytes: await repackLossless(bytes), engine: 'repack' });
@@ -367,5 +406,6 @@ export async function compressToTarget(
     reached: picked.bytes.byteLength <= targetBytes,
     engine: picked.engine,
     attempts,
+    isImageOnly: probe.isImageOnly,
   };
 }

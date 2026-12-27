@@ -37,6 +37,9 @@ interface CompressResponse {
   type?: 'attempt' | 'result' | 'error' | 'page' | 'rung';
   label?: string;
   size?: number;
+  dpi?: number;
+  isImageOnly?: boolean;
+  scannedWarning?: boolean;
   page?: number;
   total?: number | null;
   index?: number;
@@ -96,10 +99,25 @@ self.onmessage = async (event: MessageEvent<CompressRequest>) => {
     if (kind === 'target') {
       const res = await compressToTarget(bytes, targetBytes ?? 0, initGs, {
         onAttempt: (attempt) =>
-          reply({ id, type: 'attempt', label: attempt.label, size: attempt.size }),
+          reply({
+            id,
+            type: 'attempt',
+            label: attempt.label,
+            size: attempt.size,
+            dpi: attempt.dpi,
+          }),
         onPage: (page) => reply({ id, type: 'page', page, total: totalPages ?? null }),
         onRung: (rung) =>
-          reply({ id, type: 'rung', index: rung.index, total: rung.total, label: rung.label }),
+          reply({
+            id,
+            type: 'rung',
+            index: rung.index,
+            total: rung.total,
+            label: rung.label,
+            dpi: rung.dpi,
+            isImageOnly: rung.isImageOnly,
+            scannedWarning: rung.scannedWarning,
+          }),
       });
       const buffer = postTransfer(res.bytes);
       reply(
@@ -110,6 +128,7 @@ self.onmessage = async (event: MessageEvent<CompressRequest>) => {
           reached: res.reached,
           engine: res.engine,
           attempts: res.attempts,
+          isImageOnly: res.isImageOnly,
         },
         [buffer],
       );

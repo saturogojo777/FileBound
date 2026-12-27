@@ -3,7 +3,12 @@ import { Capacitor } from '@capacitor/core';
 import {
   GS_QUALITIES,
   GS_QUALITY_INFO,
+  SCANNED_WARNING_TEXT,
+  SCREEN_SCANNED_NOTE,
   formatFileSize,
+  isBorderlineScreenRung,
+  ladderFor,
+  needsScannedWarning,
   outputPdfName,
   toFriendlyError,
   pickSmaller,
@@ -19,6 +24,7 @@ import {
   EntryRow,
   ErrorBox,
   Eyebrow,
+  Notice,
   ProcessingProgress,
   ProcessingScreen,
   SizeNotice,
@@ -45,6 +51,8 @@ interface FileResult {
   targetBytes?: number;
   /** Target-size mode only: every rung actually tried, in order. */
   attempts?: TargetAttempt[];
+  /** True when the source file is a scanned, image-only document. */
+  isImageOnly?: boolean;
 }
 
 interface WorkerOutcome {
@@ -52,6 +60,7 @@ interface WorkerOutcome {
   reached?: boolean;
   engine?: SmallerResult['engine'];
   attempts?: TargetAttempt[];
+  isImageOnly?: boolean;
 }
 
 const ENGINE_LABEL: Record<SmallerResult['engine'], string> = {
@@ -88,6 +97,7 @@ export default function CompressTool() {
     stepLabel: string;
     fraction: number | null;
     detail: string | null;
+    warning: string | null;
   } | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [actionNote, setActionNote] = useState<string | null>(null);
@@ -136,6 +146,9 @@ export default function CompressTool() {
           error?: string;
           label?: string;
           size?: number;
+          dpi?: number;
+          isImageOnly?: boolean;
+          scannedWarning?: boolean;
           page?: number;
           index?: number;
           total?: number | null;
@@ -151,6 +164,9 @@ export default function CompressTool() {
           error: msg,
           label,
           size,
+          dpi,
+          isImageOnly,
+          scannedWarning,
           page,
           index,
           total,
@@ -161,7 +177,7 @@ export default function CompressTool() {
         const pending = pendingRef.current.get(id);
         if (!pending) return;
         if (type === 'attempt') {
-          pending.onAttempt?.({ label: label ?? '', size: size ?? 0 });
+          pending.onAttempt?.({ label: label ?? '', size: size ?? 0, dpi: dpi ?? 0 });
           return;
         }
         if (type === 'page') {
@@ -169,11 +185,25 @@ export default function CompressTool() {
           return;
         }
         if (type === 'rung') {
-          pending.onRung?.({ index: index ?? 0, total: total ?? 6, label: label ?? '' });
+          pending.onRung?.({
+            index: index ?? 0,
+            total: total ?? 0,
+            label: label ?? '',
+            dpi: dpi ?? 0,
+            isImageOnly: isImageOnly ?? false,
+            scannedWarning: scannedWarning ?? false,
+          });
           return;
         }
         pendingRef.current.delete(id);
-        if (result) pending.resolve({ bytes: new Uint8Array(result), reached, engine, attempts });
+        if (result)
+          pending.resolve({
+            bytes: new Uint8Array(result),
+            reached,
+            engine,
+            attempts,
+            isImageOnly,
+          });
         else pending.reject(new Error(msg ?? 'Compression worker failed.'));
       };
       worker.onerror = () => {
@@ -277,8 +307,9 @@ export default function CompressTool() {
           label: mode === 'target' ? 'Compressing toward target size…' : 'Repacking losslessly…',
           fraction: null as number | null,
           detail: null as string | null,
+          warning: null as string | null,
           rungIndex: 0,
-          rungTotal: mode === 'target' ? 6 : 1,
+          rungTotal: mode === 'target' ? ladderFor(entry.isImageOnly).length : 1,
           attemptLine: null as string | null,
           lastPage: 0,
           totalPages: entry.pageCount,
@@ -290,12 +321,14 @@ export default function CompressTool() {
             stepLabel: `${batch}${prog.label}`,
             fraction: prog.fraction,
             detail: prog.detail,
+            warning: prog.warning,
           });
         push();
         const onRung = (r: RungInfo) => {
           prog.rungIndex = r.index;
           prog.rungTotal = r.total;
           prog.lastPage = 0;
+          prog.warning = r.scannedWarning ? SCANNED_WARNING_TEXT : null;
           prog.label = `Trying ${r.label} (${r.index + 1}/${r.total})`;
           // Overall fraction advances rung by rung and never sits at 100%:
           // completed rungs plus this rung's page progress, over all rungs.
@@ -323,7 +356,10 @@ export default function CompressTool() {
         };
         const onAttempt = (a: TargetAttempt) => {
           const reached = a.size <= (targetBytes ?? Number.POSITIVE_INFINITY);
-          prog.attemptLine = `${a.label}: ${formatFileSize(a.size)}, ${reached ? 'reached ✓' : 'not enough'}`;
+          const note = isBorderlineScreenRung(entry.isImageOnly, a.dpi)
+            ? ` · ${SCREEN_SCANNED_NOTE}`
+            : '';
+          prog.attemptLine = `${a.label}: ${formatFileSize(a.size)}, ${reached ? 'reached ✓' : 'not enough'}${note}`;
           prog.detail = [
             prog.attemptLine,
             prog.totalPages && prog.lastPage > 0
@@ -338,6 +374,7 @@ export default function CompressTool() {
           prog.label = 'Finishing…';
           prog.fraction = null;
           prog.detail = null;
+          prog.warning = null;
           push();
         };
         if (mode === 'target') {
@@ -366,6 +403,7 @@ export default function CompressTool() {
               targetReached: outcome.reached ?? true,
               targetBytes: targetBytes ?? undefined,
               attempts: outcome.attempts,
+              isImageOnly: outcome.isImageOnly ?? entry.isImageOnly,
             },
           }));
           completed += 1;
@@ -384,7 +422,10 @@ export default function CompressTool() {
         const picked = pickSmaller(entry.bytes, candidates);
         const outName =
           picked.engine === 'original' ? entry.name : outputPdfName(entry.name, quality);
-        setResults((prev) => ({ ...prev, [entry.id]: { entryId: entry.id, picked, outName } }));
+        setResults((prev) => ({
+          ...prev,
+          [entry.id]: { entryId: entry.id, picked, outName, isImageOnly: entry.isImageOnly },
+        }));
         completed += 1;
       }
       if (!cancelledRef.current && completed > 0) setRunPhase('done');
@@ -690,6 +731,7 @@ export default function CompressTool() {
           stepLabel={runProgress.stepLabel}
           fraction={runProgress.fraction}
           detail={runProgress.detail}
+          warning={runProgress.warning}
           onCancel={cancelFromOverlay}
         />
       )}
@@ -741,10 +783,23 @@ export default function CompressTool() {
                           {a.size <= (r.targetBytes ?? Number.POSITIVE_INFINITY)
                             ? 'reached ✓'
                             : 'not enough'}
+                          {isBorderlineScreenRung(r.isImageOnly ?? false, a.dpi)
+                            ? ` · ${SCREEN_SCANNED_NOTE}`
+                            : ''}
                         </li>
                       ))}
                     </ul>
                   )}
+                  {r.attempts &&
+                    r.attempts.length > 0 &&
+                    needsScannedWarning(
+                      r.isImageOnly ?? false,
+                      r.attempts[r.attempts.length - 1].dpi,
+                    ) && (
+                      <div className="mt-2">
+                        <Notice tone="warn">{SCANNED_WARNING_TEXT}</Notice>
+                      </div>
+                    )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"

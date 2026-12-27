@@ -19,6 +19,13 @@ export interface PdfInfo {
   isEncrypted: boolean;
   /** True when a password is required just to open it. */
   needsPassword: boolean;
+  /**
+   * True when every page is a scanned image: pages draw only image
+   * XObjects (directly or through Form XObjects), no text is drawn
+   * anywhere, and no font is ever selected for text. Conservative —
+   * anything undecidable reads false.
+   */
+  isImageOnly: boolean;
   size: number;
   /**
    * Human-readable damage warning when raw-structure checks fail
@@ -425,6 +432,275 @@ export function pruneUnusedPageResources(doc: PDFDocument): void {
   }
 }
 
+/* ---------------- image-only (scanned) detection ---------------- */
+
+/** Decoded content bytes as latin1 text; null when undecidable. Mirrors
+ * the stream handling in pruneUnusedPageResources: only raw (parsed)
+ * streams decode back to content bytes. */
+function decodeContentText(stream: PDFStream): string | null {
+  try {
+    if (stream instanceof PDFRawStream) {
+      return decodeLatin1(decodePDFRawStream(stream).decode());
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** Decoded content-stream texts for a stream dict value (single stream
+ * or array of streams); null = undecidable. */
+function streamsText(ctx: PDFDocument['context'], value: PDFObject | undefined): string[] | null {
+  const resolve = (v: PDFObject | undefined): PDFObject | undefined =>
+    v instanceof PDFRef ? ctx.lookup(v) : v;
+  const resolved = resolve(value);
+  if (resolved === undefined) return [];
+  const streams: PDFStream[] = [];
+  if (resolved instanceof PDFStream) {
+    streams.push(resolved);
+  } else if (resolved instanceof PDFArray) {
+    for (const item of resolved.asArray()) {
+      const stream = resolve(item);
+      if (!(stream instanceof PDFStream)) return null;
+      streams.push(stream);
+    }
+  } else {
+    return null;
+  }
+  const texts: string[] = [];
+  for (const stream of streams) {
+    const text = decodeContentText(stream);
+    if (text === null) return null;
+    texts.push(text);
+  }
+  return texts;
+}
+
+/** Effective /Resources for a page leaf (walks the /Parent chain). */
+function pageResourcesDict(ctx: PDFDocument['context'], leaf: PDFDict): PDFDict | undefined {
+  const resolve = (v: PDFObject | undefined): PDFObject | undefined =>
+    v instanceof PDFRef ? ctx.lookup(v) : v;
+  let node: PDFObject | undefined = leaf;
+  for (let hops = 0; hops < 20; hops += 1) {
+    if (!(node instanceof PDFDict)) return undefined;
+    const res = node.get(PDFName.of('Resources'));
+    if (res !== undefined) {
+      const resolved = resolve(res);
+      return resolved instanceof PDFDict ? resolved : undefined;
+    }
+    node = resolve(node.get(PDFName.of('Parent')));
+  }
+  return undefined;
+}
+
+type ContentToken =
+  { kind: 'name'; value: string } | { kind: 'op'; value: string } | { kind: 'other' };
+
+const PDF_DELIMITERS = new Set(['(', ')', '<', '>', '[', ']', '{', '}', '/', '%']);
+
+/**
+ * Minimal content-stream tokeniser: separates name operands (/Im1) and
+ * operator words (Do, Tf, BT…) from strings, numbers and comments, so
+ * operator detection cannot be fooled by "(BT)" inside a literal string
+ * or by bytes inside a hex string.
+ */
+function contentTokens(text: string): ContentToken[] {
+  const tokens: ContentToken[] = [];
+  const isSpace = (c: string) =>
+    c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f' || c === '\0';
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (isSpace(c)) {
+      i += 1;
+      continue;
+    }
+    if (c === '%') {
+      while (i < text.length && text[i] !== '\n' && text[i] !== '\r') i += 1;
+      continue;
+    }
+    if (c === '(') {
+      // Literal string: skip with escape + nesting handling.
+      let depth = 1;
+      i += 1;
+      while (i < text.length && depth > 0) {
+        const ch = text[i];
+        if (ch === '\\') {
+          i += 2;
+          continue;
+        }
+        if (ch === '(') depth += 1;
+        else if (ch === ')') depth -= 1;
+        i += 1;
+      }
+      tokens.push({ kind: 'other' });
+      continue;
+    }
+    if (c === '<') {
+      if (text[i + 1] === '<') {
+        // Dictionary: skip to the closing '>>' (nested dicts are not
+        // expected in page content; stopping early only risks seeing a
+        // stray '>' delimiter, which the word reader ignores).
+        const end = text.indexOf('>>', i + 2);
+        i = end === -1 ? text.length : end + 2;
+      } else {
+        const end = text.indexOf('>', i + 1);
+        i = end === -1 ? text.length : end + 1;
+      }
+      tokens.push({ kind: 'other' });
+      continue;
+    }
+    if (c === '/') {
+      let j = i + 1;
+      while (j < text.length && !isSpace(text[j]) && !PDF_DELIMITERS.has(text[j])) j += 1;
+      tokens.push({ kind: 'name', value: normalizeResourceName(text.slice(i + 1, j)) });
+      i = j;
+      continue;
+    }
+    if (PDF_DELIMITERS.has(c)) {
+      i += 1;
+      continue;
+    }
+    // Bare word: operator, number or keyword.
+    let j = i;
+    while (j < text.length && !isSpace(text[j]) && !PDF_DELIMITERS.has(text[j])) j += 1;
+    const word = text.slice(i, j);
+    tokens.push(/^[A-Za-z'"*]+$/.test(word) ? { kind: 'op', value: word } : { kind: 'other' });
+    i = j;
+  }
+  return tokens;
+}
+
+/** XObject streams of a Resources dict, keyed by normalised name. */
+function xobjectsByName(
+  ctx: PDFDocument['context'],
+  resources: PDFDict | undefined,
+): Map<string, PDFStream> {
+  const byName = new Map<string, PDFStream>();
+  const xobjects = resources?.lookupMaybe(PDFName.of('XObject'), PDFDict);
+  if (!xobjects) return byName;
+  for (const key of xobjects.keys()) {
+    const value = xobjects.get(key);
+    const stream =
+      value instanceof PDFRef
+        ? ctx.lookupMaybe(value, PDFStream)
+        : value instanceof PDFStream
+          ? value
+          : undefined;
+    if (stream) byName.set(normalizeResourceName(key.toString()), stream);
+  }
+  return byName;
+}
+
+interface ContentScan {
+  ok: boolean;
+  /** Image XObjects drawn (directly or through unwrapped forms). */
+  images: number;
+}
+
+/**
+ * Scan one content stream sequence: ok=false the moment anything other
+ * than image drawing is found — a text-showing operator (Tj/TJ/'/"),
+ * a font selection (Tf — a text-used font), an inline image (BI), or a
+ * Do that does not resolve to an /Image or an unwrappable /Form.
+ *
+ * Text objects (BT…ET) are tracked: an empty BT…ET shell — positioning
+ * operators only, nothing shown, no font selected — draws no text and
+ * does not disqualify. (Real scanned producers emit exactly such a
+ * shell next to the page image: `BT 0 842 Td ET`.) A text object left
+ * open at the end of the content is malformed and disqualifies.
+ */
+function scanContent(
+  ctx: PDFDocument['context'],
+  texts: string[],
+  resources: PDFDict | undefined,
+  formPath: Set<PDFStream>,
+  depth: number,
+): ContentScan {
+  let images = 0;
+  let inText = false;
+  let pendingNames: string[] = [];
+  for (const text of texts) {
+    for (const token of contentTokens(text)) {
+      if (token.kind === 'name') {
+        pendingNames.push(token.value);
+        continue;
+      }
+      if (token.kind !== 'op') continue;
+      const op = token.value;
+      if (op === 'BT') {
+        if (inText) return { ok: false, images };
+        inText = true;
+      } else if (op === 'ET') {
+        inText = false;
+      } else if (
+        op === 'Tf' ||
+        op === 'Tj' ||
+        op === 'TJ' ||
+        op === "'" ||
+        op === '"' ||
+        op === 'BI'
+      ) {
+        return { ok: false, images };
+      } else if (op === 'Do') {
+        const name = pendingNames[pendingNames.length - 1];
+        if (name === undefined) return { ok: false, images };
+        const stream = xobjectsByName(ctx, resources).get(name);
+        if (!stream) return { ok: false, images };
+        const subtype = stream.dict.get(PDFName.of('Subtype'));
+        if (!(subtype instanceof PDFName)) return { ok: false, images };
+        if (subtype.toString() === '/Image') {
+          images += 1;
+        } else if (subtype.toString() === '/Form') {
+          // Unwrap the form: its content must itself draw only images.
+          if (depth >= 10 || formPath.has(stream)) return { ok: false, images };
+          const formText = decodeContentText(stream);
+          if (formText === null) return { ok: false, images };
+          const formResources =
+            stream.dict.lookupMaybe(PDFName.of('Resources'), PDFDict) ?? resources;
+          formPath.add(stream);
+          const inner = scanContent(ctx, [formText], formResources, formPath, depth + 1);
+          formPath.delete(stream);
+          if (!inner.ok) return { ok: false, images };
+          images += inner.images;
+        } else {
+          return { ok: false, images };
+        }
+      }
+      pendingNames = [];
+    }
+  }
+  if (inText) return { ok: false, images };
+  return { ok: true, images };
+}
+
+/**
+ * True when the document is a scanned, image-only PDF: every page
+ * draws at least one image XObject (directly, or through Form
+ * XObjects, which are unwrapped), no page draws any text, and no page
+ * ever selects a font for text. Anything undecidable (undecodable
+ * streams, missing resources, PostScript XObjects, form cycles, blank
+ * pages) reads false — callers use this to warn about readability, so
+ * it must never fire on a document it cannot fully account for.
+ */
+export function isImageOnlyPdf(doc: PDFDocument): boolean {
+  try {
+    const ctx = doc.context;
+    const pages = doc.getPages();
+    if (pages.length === 0) return false;
+    for (const page of pages) {
+      const leaf: PDFDict = page.node;
+      const texts = streamsText(ctx, leaf.get(PDFName.of('Contents')));
+      if (texts === null) return false;
+      const scan = scanContent(ctx, texts, pageResourcesDict(ctx, leaf), new Set(), 0);
+      if (!scan.ok || scan.images === 0) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Probe a file without needing its password (page count may be unknown). */
 export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInfo> {
   const byteSize = size ?? bytes.byteLength;
@@ -441,6 +717,7 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
       pageCount: doc.getPageCount(),
       isEncrypted: doc.isEncrypted,
       needsPassword: false,
+      isImageOnly: isImageOnlyPdf(doc),
       size: byteSize,
       warning,
     };
@@ -456,7 +733,14 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
     try {
       doc = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
     } catch {
-      return { pageCount: null, isEncrypted: true, needsPassword: true, size: byteSize, warning };
+      return {
+        pageCount: null,
+        isEncrypted: true,
+        needsPassword: true,
+        isImageOnly: false,
+        size: byteSize,
+        warning,
+      };
     }
     if (doc.getPageCount() === 0) {
       throw new FileBoundError(
@@ -468,6 +752,7 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
       pageCount: doc.getPageCount(),
       isEncrypted: true,
       needsPassword: false,
+      isImageOnly: isImageOnlyPdf(doc),
       size: byteSize,
       warning,
     };
@@ -483,6 +768,7 @@ export async function getPdfInfo(
     pageCount: doc.getPageCount(),
     isEncrypted: doc.isEncrypted,
     needsPassword: false,
+    isImageOnly: isImageOnlyPdf(doc),
     size: options.size ?? bytes.byteLength,
     warning: structureWarning(bytes),
   };

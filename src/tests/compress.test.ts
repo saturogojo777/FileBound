@@ -5,8 +5,16 @@ import {
   compressToTarget,
   compressWithGhostscript,
   pickSmaller,
-  planNextRung,
+  effectiveDpi,
+  isBorderlineScreenRung,
+  ladderFor,
+  needsScannedWarning,
+  variantLabel,
   GS_QUALITY_INFO,
+  IMAGE_ONLY_TARGET_LADDER,
+  SCANNED_WARNING_TEXT,
+  SCREEN_SCANNED_NOTE,
+  TARGET_LADDER,
 } from '../lib/compress';
 import { protectPdf } from '../lib/security';
 import { makeNoiseImagePdf, makeTextPdf, initGhostscriptNode } from './helpers';
@@ -170,66 +178,105 @@ describe('compressToTarget (real Ghostscript-WASM)', () => {
   }, 120_000);
 });
 
-describe('planNextRung (pure, from measured bench ratios)', () => {
-  it('stays sequential when the next rung could fit', () => {
-    // eBook measured 1000, target 100: screen best case 70 <= 100 -> next is screen.
-    expect(planNextRung(0, 1000, 100)).toBe(1);
-    expect(planNextRung(0, 1000, 1000)).toBe(1);
+describe('ladderFor + scanned-warning helpers (pure)', () => {
+  it('keeps the standard ladder unchanged for text PDFs', () => {
+    expect(ladderFor(false)).toBe(TARGET_LADDER);
+    expect(ladderFor(false)[0]).toEqual({ kind: 'preset', quality: 'ebook' });
+    expect(ladderFor(false).some((v) => v.kind === 'custom' && v.dpi === 200)).toBe(false);
   });
 
-  it('jumps past rungs whose best case cannot fit', () => {
-    // target 60: screen best 70 > 60, 60dpi best 77 > 60, 45dpi best 190 > 60,
-    // 32dpi best 95 > 60, 24dpi best 54 <= 60 -> land on the last rung.
-    expect(planNextRung(0, 1000, 60)).toBe(5);
-    // From rung 2 with target 100: 45dpi best 190 > 100, 32dpi best 95 <= 100.
-    expect(planNextRung(2, 1000, 100)).toBe(4);
+  it('puts the 200 dpi rung first only for image-only files', () => {
+    const ladder = ladderFor(true);
+    expect(ladder).toBe(IMAGE_ONLY_TARGET_LADDER);
+    expect(ladder[0]).toEqual({ kind: 'custom', dpi: 200, jpegQuality: 70 });
+    expect(ladder.slice(1)).toEqual(TARGET_LADDER);
+    expect(ladder.map(effectiveDpi)).toEqual([200, 150, 72, 60, 45, 32, 24]);
   });
 
-  it('goes to the strongest rung when nothing could fit', () => {
-    expect(planNextRung(0, 1000, 10)).toBe(5);
-    // Already at the last rung: past the end.
-    expect(planNextRung(5, 1000, 10)).toBe(5);
+  it('warns only for image-only files at Screen rung or lower', () => {
+    // 200 dpi and eBook results never warn; Screen and below do.
+    expect(needsScannedWarning(true, 200)).toBe(false);
+    expect(needsScannedWarning(true, 150)).toBe(false);
+    expect(needsScannedWarning(true, 72)).toBe(true);
+    expect(needsScannedWarning(true, 60)).toBe(true);
+    expect(needsScannedWarning(true, 24)).toBe(true);
+    // Text PDFs never warn, at any rung.
+    expect(needsScannedWarning(false, 72)).toBe(false);
+    expect(needsScannedWarning(false, 24)).toBe(false);
+  });
+
+  it('labels Screen borderline (usable) only for scanned documents', () => {
+    expect(isBorderlineScreenRung(true, 72)).toBe(true);
+    expect(isBorderlineScreenRung(true, 60)).toBe(false);
+    expect(isBorderlineScreenRung(false, 72)).toBe(false);
+    expect(SCREEN_SCANNED_NOTE).toBe('borderline, usable');
+    expect(SCANNED_WARNING_TEXT).toBe(
+      'This is a scanned document. Text may become hard to read at this size.',
+    );
   });
 });
 
-describe('onRung progress + ladder jump (real Ghostscript-WASM)', () => {
-  it('reports rung 0 and stops when the first rung reaches the target', async () => {
-    // ~5 MB input, eBook rung lands ~2.5 MB: a 4 MB target is below the
-    // input size (no early return) but above the first rung's output.
+describe('onRung progress + full sequential ladder (real Ghostscript-WASM)', () => {
+  it('reports rung 0 (200 dpi for scans) and stops when the first rung reaches', async () => {
+    // Noise-image input is image-only, so the ladder starts at 200 dpi.
+    // A 4 MB target is below the input size (no early return) but above
+    // the first rung's output.
     const input = await makeNoiseImagePdf(2, 1150, 1150);
-    const rungs: { index: number; total: number; label: string }[] = [];
+    const rungs: { index: number; total: number; label: string; scannedWarning: boolean }[] = [];
     const res = await compressToTarget(input, 4 * 1024 * 1024, initGhostscriptNode, {
       onRung: (r) => rungs.push(r),
     });
     expect(res.reached).toBe(true);
-    expect(rungs).toEqual([{ index: 0, total: 6, label: 'eBook \u00b7 150 dpi' }]);
+    expect(res.isImageOnly).toBe(true);
+    expect(rungs).toEqual([
+      {
+        index: 0,
+        total: 7,
+        label: '200 dpi \u00b7 JPEG 70',
+        dpi: 200,
+        isImageOnly: true,
+        scannedWarning: false,
+      },
+    ]);
     expect(res.attempts).toHaveLength(1);
-  }, 120_000);
+  }, 180_000);
 
-  it('jumps straight to the strongest rung for an extreme target', async () => {
+  it('attempts every rung in order for a very small target (no jump)', async () => {
     const input = await makeNoiseImagePdf(2, 512, 512);
     const rungs: number[] = [];
-    const res = await compressToTarget(input, 100 * 1024, initGhostscriptNode, {
+    const res = await compressToTarget(input, 5 * 1024, initGhostscriptNode, {
       onRung: (r) => rungs.push(r.index),
     });
     expect(res.reached).toBe(false);
-    expect(rungs).toEqual([0, 5]);
-    expect(res.attempts.map((a) => a.label)).toEqual([
-      'eBook \u00b7 150 dpi',
-      '24 dpi \u00b7 JPEG 12',
-    ]);
-  }, 180_000);
+    expect(res.isImageOnly).toBe(true);
+    // Full image-only ladder, strictly in order — no rung skipped.
+    expect(rungs).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(res.attempts.map((a) => a.label)).toEqual(ladderFor(true).map(variantLabel));
+    expect(res.attempts.map((a) => a.dpi)).toEqual([200, 150, 72, 60, 45, 32, 24]);
+  }, 300_000);
 
-  it('walks sequentially when the target is merely unreachable-ish', async () => {
+  it('scanned warning fires only from the Screen rung down', async () => {
     const input = await makeNoiseImagePdf(2, 512, 512);
-    const rungs: number[] = [];
-    // 300KB target on this file: eBook ~1.8MB (6x over) — screen's best case
-    // (0.07 x 1.8MB ~ 126KB) could fit, so no jump may happen.
-    const res = await compressToTarget(input, 300 * 1024, initGhostscriptNode, {
-      onRung: (r) => rungs.push(r.index),
+    const warnings: boolean[] = [];
+    const res = await compressToTarget(input, 5 * 1024, initGhostscriptNode, {
+      onRung: (r) => warnings.push(r.scannedWarning),
     });
-    expect(rungs[0]).toBe(0);
-    expect(rungs[1]).toBe(1);
-    expect(res.attempts.length).toBe(rungs.length);
+    expect(res.isImageOnly).toBe(true);
+    // 200 dpi + eBook: no warning. Screen and every rung below: warning.
+    expect(warnings).toEqual([false, false, true, true, true, true, true]);
+  }, 300_000);
+
+  it('text PDFs keep the eBook-first ladder and never warn', async () => {
+    const input = await makeTextPdf([{ text: 'ladder text', width: 612, height: 792 }]);
+    const rungs: { index: number; total: number; label: string; scannedWarning: boolean }[] = [];
+    const res = await compressToTarget(input, 100, initGhostscriptNode, {
+      onRung: (r) => rungs.push(r),
+    });
+    expect(res.reached).toBe(false);
+    expect(res.isImageOnly).toBe(false);
+    expect(rungs.map((r) => r.index)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(rungs[0]).toMatchObject({ total: 6, label: 'eBook \u00b7 150 dpi' });
+    expect(rungs.every((r) => r.scannedWarning === false)).toBe(true);
+    expect(res.attempts.map((a) => a.label)).toEqual(ladderFor(false).map(variantLabel));
   }, 300_000);
 });

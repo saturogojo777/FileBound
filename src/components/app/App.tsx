@@ -231,14 +231,6 @@ const InfoIcon = ({ className }: IconProps) => (
   </Svg>
 );
 
-const GlobeIcon = ({ className }: IconProps) => (
-  <Svg className={className}>
-    <circle cx="12" cy="12" r="8.5" />
-    <path d="M3.5 12h17" />
-    <path d="M12 3.5c2.5 2.3 3.8 5.2 3.8 8.5s-1.3 6.2-3.8 8.5c-2.5-2.3-3.8-5.2-3.8-8.5s1.3-6.2 3.8-8.5z" />
-  </Svg>
-);
-
 const CloudIcon = ({ className }: IconProps) => (
   <Svg className={className}>
     <path d="M7 18.5h9.6a3.9 3.9 0 0 0 .8-7.7 5.4 5.4 0 0 0-10.5 1.1A4.4 4.4 0 0 0 7 18.5z" />
@@ -275,173 +267,79 @@ const SunIcon = ({ className }: IconProps) => (
   </Svg>
 );
 
-/* ------------------------- language strings ------------------------- */
-
-type Lang = 'en' | 'ur';
+/* ------------------------------- strings ------------------------------- */
 
 const STR = {
-  en: {
-    homeTab: 'Home',
-    toolsTab: 'All Tools',
-    filesTab: 'Files',
-    settingsTab: 'Settings',
-    greetingMorning: 'Good morning',
-    greetingAfternoon: 'Good afternoon',
-    greetingEvening: 'Good evening',
-    welcomeBack: 'Welcome back',
-    yourTools: 'Your PDF tools',
-    privacyPill: 'Private · Files stay on your device',
-    searchPlaceholder: 'Search tools…',
-    searchAria: 'Search tools',
-    allTools: 'All tools',
-    freeForever: '8 tools · free forever',
-    noMatchPrefix: 'No tools match',
-    recent: 'Recent on this device',
-    seeAll: 'See all',
-    homeNote: 'Free forever · Open source · No uploads, no ads',
-    online: 'Online',
-    offline: 'Offline',
-    installBtn: 'Install app',
-    filesTitle: 'Files',
-    filesSubEmpty: 'Nothing here yet — files you create appear here.',
-    filesSubCount: (n: number, size: string) =>
-      `${n} ${n === 1 ? 'file' : 'files'} on this device · ${size}`,
-    noFilesTitle: 'No files yet',
-    noFilesBody:
-      'Create a PDF with any tool and it will show up here — kept only in this app’s memory, never uploaded.',
-    browseTools: 'Browse tools',
-    filesMemoryNote:
-      'Stored only in memory on this device. Refreshing clears this list — your files were never uploaded.',
-    filesDiskBody:
-      'Create a PDF with any tool and save it — it appears here, in the FileBound folder on this device. Never uploaded.',
-    filesDiskNote:
-      'Saved on this device in the FileBound folder (Documents). Nothing ever leaves your device.',
-    downloadAgain: (name: string) => `Download ${name} again`,
-    removeAria: (name: string) => `Remove ${name} from this list`,
-    settingsTitle: 'Settings',
-    settingsSub: 'Everything stays on this device.',
-    theme: 'Theme',
-    themeSubLight: 'Light desk',
-    themeSubDark: 'Dark desk',
-    reduceMotion: 'Reduce motion',
-    reduceMotionSub: 'Calmer transitions',
-    offlineMode: 'Offline mode',
-    offlineSubReady: 'Tools work without a connection',
-    offlineSubLoading: 'Finishes after first load',
-    ready: 'Ready',
-    readyOffline: 'Ready · offline',
-    language: 'App language',
-    languageSub: 'Tools recognise English text',
-    installed: 'Installed',
-    installedSub: 'FileBound lives on your home screen',
-    onDevice: 'On device',
-    installApp: 'Install FileBound',
-    installSub: 'Add the app to your home screen',
-    addHome: 'Add to home screen',
-    addHomeSub: 'Use your browser menu → Install app',
-    sessionFiles: 'Files on this device',
-    sessionNone: 'Nothing saved this session',
-    sessionCount: (n: number) => `${n} saved this session`,
-    clear: 'Clear',
-    about: 'About FileBound',
-    aboutSub: 'Free & open source (AGPL-3.0)',
-    privacy: 'Privacy',
-    privacySub: 'Nothing ever uploads — read how',
-    versionLine: 'FileBound 1.2.1 · Made to never upload',
-    backAria: 'Back to all tools',
-    loadingTool: 'Loading tool…',
-    splashTagline: 'Your desk, in your pocket.',
-    toolsSub: 'Eight tools. All free, all processed on this device.',
-  },
-  ur: {
-    homeTab: 'ہوم',
-    toolsTab: 'تمام ٹولز',
-    filesTab: 'فائلیں',
-    settingsTab: 'سیٹنگز',
-    greetingMorning: 'صبح بخیر',
-    greetingAfternoon: 'سہ پہر بخیر',
-    greetingEvening: 'شام بخیر',
-    welcomeBack: 'خوش آمدید',
-    yourTools: 'آپ کے PDF ٹولز',
-    privacyPill: 'محفوظ · فائلیں آپ کے آلے پر ہی رہتی ہیں',
-    searchPlaceholder: 'ٹولز تلاش کریں…',
-    searchAria: 'ٹولز تلاش کریں',
-    allTools: 'تمام ٹولز',
-    freeForever: '8 ٹولز · ہمیشہ مفت',
-    noMatchPrefix: 'کوئی ٹول نہیں ملا',
-    recent: 'اس آلے پر حالیہ',
-    seeAll: 'سب دیکھیں',
-    homeNote: 'ہمیشہ مفت · اوپن سورس · کوئی اپلوڈ نہیں، کوئی اشتہار نہیں',
-    online: 'آن لائن',
-    offline: 'آف لائن',
-    installBtn: 'ایپ انسٹال کریں',
-    filesTitle: 'فائلیں',
-    filesSubEmpty: 'ابھی کچھ نہیں — جو فائلیں آپ بنائیں گے وہ یہاں نظر آئیں گی۔',
-    filesSubCount: (n: number, size: string) => `${n} فائلیں اس آلے پر · ${size}`,
-    noFilesTitle: 'ابھی کوئی فائل نہیں',
-    noFilesBody:
-      'کسی بھی ٹول سے PDF بنائیں اور وہ یہاں آ جائے گی — صرف اس ایپ کی میموری میں، کبھی اپلوڈ نہیں ہوگی۔',
-    browseTools: 'ٹولز دیکھیں',
-    filesMemoryNote:
-      'صرف اس آلے کی میموری میں محفوظ ہے۔ ریفریش کرنے سے یہ فہرست صاف ہو جائے گی — آپ کی فائلیں کبھی اپلوڈ نہیں ہوئیں۔',
-    filesDiskBody:
-      'کسی بھی ٹول سے PDF بنائیں اور محفوظ کریں — وہ یہاں، اس آلے پر FileBound فولڈر میں نظر آئے گی۔ کبھی اپ لوڈ نہیں ہوتی۔',
-    filesDiskNote:
-      'اس آلے پر FileBound فولڈر (Documents) میں محفوظ ہے۔ کوئی فائل آپ کے آلے سے باہر نہیں جاتی۔',
-    downloadAgain: (name: string) => `${name} دوبارہ ڈاؤن لوڈ کریں`,
-    removeAria: (name: string) => `${name} اس فہرست سے ہٹائیں`,
-    settingsTitle: 'سیٹنگز',
-    settingsSub: 'ہر چیز اسی آلے پر رہتی ہے۔',
-    theme: 'تھیم',
-    themeSubLight: 'ہلکا انداز',
-    themeSubDark: 'گہرا انداز',
-    reduceMotion: 'حرکت کم کریں',
-    reduceMotionSub: 'نرم منتقلیاں',
-    offlineMode: 'آف لائن موڈ',
-    offlineSubReady: 'ٹولز بغیر انٹرنیٹ چلتے ہیں',
-    offlineSubLoading: 'پہلے لوڈ کے بعد مکمل',
-    ready: 'تیار',
-    readyOffline: 'تیار · آف لائن',
-    language: 'ایپ کی زبان',
-    languageSub: 'ٹولز انگریزی متن پہچانتے ہیں',
-    installed: 'انسٹال ہے',
-    installedSub: 'FileBound آپ کی ہوم اسکرین پر ہے',
-    onDevice: 'آلے پر موجود',
-    installApp: 'FileBound انسٹال کریں',
-    installSub: 'ایپ کو ہوم اسکرین پر لائیں',
-    addHome: 'ہوم اسکرین پر شامل کریں',
-    addHomeSub: 'براؤزر مینو سے "Install app" منتخب کریں',
-    sessionFiles: 'اس آلے پر فائلیں',
-    sessionNone: 'اس سیشن میں کچھ محفوظ نہیں',
-    sessionCount: (n: number) => `اس سیشن میں ${n} محفوظ`,
-    clear: 'صاف کریں',
-    about: 'FileBound کے بارے میں',
-    aboutSub: 'مفت اور اوپن سورس (AGPL-3.0)',
-    privacy: 'رازداری',
-    privacySub: 'کچھ بھی اپلوڈ نہیں ہوتا — طریقہ پڑھیں',
-    versionLine: 'FileBound 1.2.1 · کبھی اپلوڈ نہ کرنے کے لیے بنایا گیا',
-    backAria: 'تمام ٹولز پر واپس',
-    loadingTool: 'ٹول لوڈ ہو رہا ہے…',
-    splashTagline: 'آپ کی میز، آپ کی جیب میں۔',
-    toolsSub: 'آٹھ ٹولز۔ سب مفت، سب اسی آلے پر پروسیس ہوتے ہیں۔',
-  },
+  homeTab: 'Home',
+  toolsTab: 'All Tools',
+  filesTab: 'Files',
+  settingsTab: 'Settings',
+  greetingMorning: 'Good morning',
+  greetingAfternoon: 'Good afternoon',
+  greetingEvening: 'Good evening',
+  welcomeBack: 'Welcome back',
+  yourTools: 'Your PDF tools',
+  privacyPill: 'Private · Files stay on your device',
+  searchPlaceholder: 'Search tools…',
+  searchAria: 'Search tools',
+  allTools: 'All tools',
+  freeForever: '8 tools · free forever',
+  noMatchPrefix: 'No tools match',
+  recent: 'Recent on this device',
+  seeAll: 'See all',
+  homeNote: 'Free forever · Open source · No uploads, no ads',
+  online: 'Online',
+  offline: 'Offline',
+  installBtn: 'Install app',
+  filesTitle: 'Files',
+  filesSubEmpty: 'Nothing here yet — files you create appear here.',
+  filesSubCount: (n: number, size: string) =>
+    `${n} ${n === 1 ? 'file' : 'files'} on this device · ${size}`,
+  noFilesTitle: 'No files yet',
+  noFilesBody:
+    'Create a PDF with any tool and it will show up here — kept only in this app’s memory, never uploaded.',
+  browseTools: 'Browse tools',
+  filesMemoryNote:
+    'Stored only in memory on this device. Refreshing clears this list — your files were never uploaded.',
+  filesDiskBody:
+    'Create a PDF with any tool and save it — it appears here, in the FileBound folder on this device. Never uploaded.',
+  filesDiskNote:
+    'Saved on this device in the FileBound folder (Documents). Nothing ever leaves your device.',
+  downloadAgain: (name: string) => `Download ${name} again`,
+  removeAria: (name: string) => `Remove ${name} from this list`,
+  settingsTitle: 'Settings',
+  settingsSub: 'Everything stays on this device.',
+  theme: 'Theme',
+  themeSubLight: 'Light desk',
+  themeSubDark: 'Dark desk',
+  reduceMotion: 'Reduce motion',
+  reduceMotionSub: 'Calmer transitions',
+  offlineMode: 'Offline mode',
+  offlineSubReady: 'Tools work without a connection',
+  offlineSubLoading: 'Finishes after first load',
+  ready: 'Ready',
+  readyOffline: 'Ready · offline',
+  installed: 'Installed',
+  installedSub: 'FileBound lives on your home screen',
+  onDevice: 'On device',
+  installApp: 'Install FileBound',
+  installSub: 'Add the app to your home screen',
+  addHome: 'Add to home screen',
+  addHomeSub: 'Use your browser menu → Install app',
+  sessionFiles: 'Files on this device',
+  sessionNone: 'Nothing saved this session',
+  sessionCount: (n: number) => `${n} saved this session`,
+  clear: 'Clear',
+  about: 'About FileBound',
+  aboutSub: 'Free & open source (AGPL-3.0)',
+  privacy: 'Privacy',
+  privacySub: 'Nothing ever uploads — read how',
+  versionLine: 'FileBound 1.3.0 · Made to never upload',
+  backAria: 'Back to all tools',
+  loadingTool: 'Loading tool…',
+  splashTagline: 'Your desk, in your pocket.',
+  toolsSub: 'Eight tools. All free, all processed on this device.',
 } as const;
-
-const UR_TOOL_NAMES: Record<string, { name: string; tagline: string }> = {
-  compress: { name: 'کمپریس PDF', tagline: 'سائز چھوٹا کریں' },
-  merge: { name: 'PDF ضم کریں', tagline: 'فائلیں ایک ساتھ جوڑیں' },
-  split: { name: 'PDF تقسیم کریں', tagline: 'صفحات الگ نکالیں' },
-  'images-to-pdf': { name: 'تصاویر سے PDF', tagline: 'تصاویر کو صفحات میں بدلیں' },
-  watermark: { name: 'واٹر مارک', tagline: 'ہر صفحے پر مہر لگائیں' },
-  protect: { name: 'محفوظ کریں اور ان لاک', tagline: 'پاس ورڈ، مقامی طور پر' },
-  'rotate-reorder': { name: 'گھمائیں اور ترتیب دیں', tagline: 'صفحات کی ترتیب درست کریں' },
-  ocr: { name: 'OCR', tagline: 'اسکین شدہ صفحات کو متن بنائیں' },
-};
-
-function toolDisplay(tool: ToolDef, lang: Lang): { name: string; tagline: string } {
-  if (lang === 'ur') return UR_TOOL_NAMES[tool.slug] ?? { name: tool.name, tagline: tool.tagline };
-  return { name: tool.name, tagline: tool.tagline };
-}
 
 /* ----------------------------- helpers ----------------------------- */
 
@@ -486,8 +384,8 @@ function FileBadge({ file, className }: { file: SavedFile; className?: string })
 
 /* --------------------------- shared bits --------------------------- */
 
-function PrivacyPill({ lang }: { lang: Lang }) {
-  const t = STR[lang];
+function PrivacyPill({}) {
+  const t = STR;
   return (
     <p
       className="fb-rise inline-flex items-center gap-1.5 rounded-full bg-accent-tint px-3 py-1.5 text-xs font-semibold text-accent"
@@ -508,16 +406,14 @@ function SectionLabel({ title, right }: { title: string; right?: string }) {
   );
 }
 
-function ToolListSection({ lang, onOpenTool }: { lang: Lang; onOpenTool: (slug: string) => void }) {
-  const t = STR[lang];
+function ToolListSection({ onOpenTool }: { onOpenTool: (slug: string) => void }) {
+  const t = STR;
   const [query, setQuery] = useState('');
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return tools;
     return tools.filter((tool) => {
-      const ur = toolDisplay(tool, 'ur');
-      const haystack =
-        `${tool.name} ${tool.tagline} ${tool.description} ${ur.name} ${ur.tagline}`.toLowerCase();
+      const haystack = `${tool.name} ${tool.tagline} ${tool.description}`.toLowerCase();
       return haystack.includes(q);
     });
   }, [query]);
@@ -553,12 +449,8 @@ function ToolListSection({ lang, onOpenTool }: { lang: Lang; onOpenTool: (slug: 
               <ToolIcon slug={tool.slug} className="h-[22px] w-[22px]" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-semibold text-ink">
-                {toolDisplay(tool, lang).name}
-              </span>
-              <span className="block truncate text-[13px] text-ink/55">
-                {toolDisplay(tool, lang).tagline}
-              </span>
+              <span className="block truncate text-[15px] font-semibold text-ink">{tool.name}</span>
+              <span className="block truncate text-[13px] text-ink/55">{tool.tagline}</span>
             </span>
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-ink/30 transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-accent" />
           </button>
@@ -573,10 +465,10 @@ function ToolListSection({ lang, onOpenTool }: { lang: Lang; onOpenTool: (slug: 
   );
 }
 
-function ToolSkeleton({ lang }: { lang: Lang }) {
+function ToolSkeleton({}) {
   return (
     <div aria-live="polite" className="space-y-3">
-      <p className="text-sm font-medium text-ink/60">{STR[lang].loadingTool}</p>
+      <p className="text-sm font-medium text-ink/60">{STR.loadingTool}</p>
       <div className="h-24 animate-pulse rounded-2xl border border-rule bg-card" />
       <div className="h-32 animate-pulse rounded-2xl border border-rule bg-card" />
       <div className="h-12 animate-pulse rounded-full border border-rule bg-card" />
@@ -587,7 +479,6 @@ function ToolSkeleton({ lang }: { lang: Lang }) {
 /* ------------------------------ screens ------------------------------ */
 
 interface HomeProps {
-  lang: Lang;
   files: SavedFile[];
   online: boolean;
   installed: boolean;
@@ -598,7 +489,6 @@ interface HomeProps {
 }
 
 function HomeScreen({
-  lang,
   files,
   online,
   installed,
@@ -607,7 +497,7 @@ function HomeScreen({
   onOpenTool,
   onOpenFiles,
 }: HomeProps) {
-  const t = STR[lang];
+  const t = STR;
   const [hour, setHour] = useState<number | null>(null);
   useEffect(() => {
     setHour(new Date().getHours());
@@ -656,13 +546,13 @@ function HomeScreen({
         style={{ animationDelay: '100ms' }}
       >
         {t.yourTools}
-        {lang === 'en' && <span className="text-accent">.</span>}
+        <span className="text-accent">.</span>
       </h1>
       <div className="mt-4">
-        <PrivacyPill lang={lang} />
+        <PrivacyPill />
       </div>
 
-      <ToolListSection lang={lang} onOpenTool={onOpenTool} />
+      <ToolListSection onOpenTool={onOpenTool} />
 
       {files.length > 0 && (
         <section className="mt-8">
@@ -711,8 +601,8 @@ function HomeScreen({
   );
 }
 
-function ToolsScreen({ lang, onOpenTool }: { lang: Lang; onOpenTool: (slug: string) => void }) {
-  const t = STR[lang];
+function ToolsScreen({ onOpenTool }: { onOpenTool: (slug: string) => void }) {
+  const t = STR;
   return (
     <div>
       <h1 className="fb-rise font-display text-[34px] leading-[1.05] font-semibold tracking-tight text-ink">
@@ -724,13 +614,12 @@ function ToolsScreen({ lang, onOpenTool }: { lang: Lang; onOpenTool: (slug: stri
       >
         {t.toolsSub}
       </p>
-      <ToolListSection lang={lang} onOpenTool={onOpenTool} />
+      <ToolListSection onOpenTool={onOpenTool} />
     </div>
   );
 }
 
 interface FilesProps {
-  lang: Lang;
   files: SavedFile[];
   totalBytes: number;
   nativeSaved: boolean;
@@ -740,7 +629,6 @@ interface FilesProps {
 }
 
 function FilesScreen({
-  lang,
   files,
   totalBytes,
   nativeSaved,
@@ -748,7 +636,7 @@ function FilesScreen({
   onRemove,
   onBrowseTools,
 }: FilesProps) {
-  const t = STR[lang];
+  const t = STR;
   return (
     <div>
       <h1 className="fb-rise font-display text-[34px] leading-[1.05] font-semibold tracking-tight text-ink">
@@ -832,26 +720,6 @@ function FilesScreen({
   );
 }
 
-function LangSegment({ lang, onChange }: { lang: Lang; onChange: (lang: Lang) => void }) {
-  return (
-    <span className="flex shrink-0 rounded-full border border-rule bg-paper p-0.5">
-      {(['en', 'ur'] as Lang[]).map((l) => (
-        <button
-          key={l}
-          type="button"
-          onClick={() => onChange(l)}
-          aria-pressed={lang === l}
-          className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition-all duration-200 active:scale-95 ${
-            lang === l ? 'bg-accent text-paper shadow-sm' : 'text-ink/55 hover:text-ink'
-          }`}
-        >
-          {l === 'en' ? 'EN' : 'اردو'}
-        </button>
-      ))}
-    </span>
-  );
-}
-
 function Switch({
   checked,
   onToggle,
@@ -911,8 +779,6 @@ function SettingsRow({
 }
 
 interface SettingsProps {
-  lang: Lang;
-  onLangChange: (lang: Lang) => void;
   themeDark: boolean;
   onToggleTheme: () => void;
   reduceMotion: boolean;
@@ -928,8 +794,6 @@ interface SettingsProps {
 
 function SettingsScreen(props: SettingsProps) {
   const {
-    lang,
-    onLangChange,
     themeDark,
     onToggleTheme,
     reduceMotion,
@@ -942,7 +806,7 @@ function SettingsScreen(props: SettingsProps) {
     fileCount,
     onClearFiles,
   } = props;
-  const t = STR[lang];
+  const t = STR;
   return (
     <div>
       <h1 className="fb-rise font-display text-[34px] leading-[1.05] font-semibold tracking-tight text-ink">
@@ -983,12 +847,6 @@ function SettingsScreen(props: SettingsProps) {
               {offlineReady ? (online ? t.ready : t.readyOffline) : '…'}
             </span>
           }
-        />
-        <SettingsRow
-          icon={<GlobeIcon className="h-4 w-4" />}
-          label={t.language}
-          sub={t.languageSub}
-          right={<LangSegment lang={lang} onChange={onLangChange} />}
         />
       </div>
 
@@ -1082,9 +940,8 @@ function SettingsScreen(props: SettingsProps) {
   );
 }
 
-function ToolScreen({ tool, lang, onBack }: { tool: ToolDef; lang: Lang; onBack: () => void }) {
-  const t = STR[lang];
-  const display = toolDisplay(tool, lang);
+function ToolScreen({ tool, onBack }: { tool: ToolDef; onBack: () => void }) {
+  const t = STR;
   const ToolComp = TOOL_COMPONENTS[tool.slug];
   return (
     <div>
@@ -1100,13 +957,13 @@ function ToolScreen({ tool, lang, onBack }: { tool: ToolDef; lang: Lang; onBack:
         className="fb-rise mt-5 text-[11px] font-semibold tracking-[0.18em] text-accent uppercase"
         style={{ animationDelay: '50ms' }}
       >
-        {tool.numeral} · {display.tagline}
+        {tool.numeral} · {tool.tagline}
       </p>
       <h1
         className="fb-rise mt-2 font-display text-[34px] leading-[1.05] font-semibold tracking-tight text-ink"
         style={{ animationDelay: '100ms' }}
       >
-        {display.name}
+        {tool.name}
       </h1>
       <p
         className="fb-rise mt-2.5 max-w-[320px] text-[15px] leading-relaxed text-ink/70"
@@ -1115,15 +972,15 @@ function ToolScreen({ tool, lang, onBack }: { tool: ToolDef; lang: Lang; onBack:
         {tool.description}
       </p>
       <div className="mt-4">
-        <PrivacyPill lang={lang} />
+        <PrivacyPill />
       </div>
       <div className="fb-rise mt-6" style={{ animationDelay: '200ms' }}>
         {ToolComp ? (
-          <Suspense fallback={<ToolSkeleton lang={lang} />}>
+          <Suspense fallback={<ToolSkeleton />}>
             <ToolComp />
           </Suspense>
         ) : (
-          <ToolSkeleton lang={lang} />
+          <ToolSkeleton />
         )}
       </div>
     </div>
@@ -1135,15 +992,13 @@ function ToolScreen({ tool, lang, onBack }: { tool: ToolDef; lang: Lang; onBack:
 function TabBar({
   active,
   fileCount,
-  lang,
   onTab,
 }: {
   active: TabId;
   fileCount: number;
-  lang: Lang;
   onTab: (tab: TabId) => void;
 }) {
-  const t = STR[lang];
+  const t = STR;
   const items: { id: TabId; label: string; icon: ComponentType<IconProps>; badge?: number }[] = [
     { id: 'home', label: t.homeTab, icon: HomeIcon },
     { id: 'tools', label: t.toolsTab, icon: GridIcon },
@@ -1254,7 +1109,6 @@ export default function App() {
     Capacitor.isNativePlatform() ? 'gone' : 'show',
   );
   const [reduceMotion, setReduceMotion] = useState(false);
-  const [lang, setLang] = useState<Lang>('en');
   const [themeDark, setThemeDark] = useState(false);
   const [online, setOnline] = useState(true);
   const [offlineReady, setOfflineReady] = useState(false);
@@ -1336,14 +1190,8 @@ export default function App() {
     }
   }, []);
 
-  /* language + theme preferences */
+  /* theme preference */
   useEffect(() => {
-    try {
-      const savedLang = window.localStorage.getItem('fb:lang');
-      if (savedLang === 'ur' || savedLang === 'en') setLang(savedLang);
-    } catch {
-      /* storage unavailable */
-    }
     setThemeDark(document.documentElement.classList.contains('dark'));
   }, []);
 
@@ -1407,15 +1255,6 @@ export default function App() {
       }
       return next;
     });
-  };
-
-  const changeLang = (next: Lang) => {
-    setLang(next);
-    try {
-      window.localStorage.setItem('fb:lang', next);
-    } catch {
-      /* storage unavailable */
-    }
   };
 
   const toggleTheme = () => {
@@ -1607,7 +1446,7 @@ export default function App() {
               FileBound
             </p>
             <p className="fb-rise mt-1.5 text-sm text-ink/55" style={{ animationDelay: '220ms' }}>
-              {STR[lang].splashTagline}
+              {STR.splashTagline}
             </p>
             <span className="mt-6 flex gap-1.5" aria-hidden="true">
               {[0, 1, 2].map((i) => (
@@ -1634,10 +1473,9 @@ export default function App() {
           }}
         >
           {activeTool ? (
-            <ToolScreen tool={activeTool} lang={lang} onBack={backFromTool} />
+            <ToolScreen tool={activeTool} onBack={backFromTool} />
           ) : tab === 'home' ? (
             <HomeScreen
-              lang={lang}
               files={mergedFiles}
               online={online}
               installed={installed}
@@ -1647,10 +1485,9 @@ export default function App() {
               onOpenFiles={() => goTab('files')}
             />
           ) : tab === 'tools' ? (
-            <ToolsScreen lang={lang} onOpenTool={(slug) => openTool(slug, 'tools')} />
+            <ToolsScreen onOpenTool={(slug) => openTool(slug, 'tools')} />
           ) : tab === 'files' ? (
             <FilesScreen
-              lang={lang}
               files={mergedFiles}
               totalBytes={totalBytes}
               nativeSaved={isNativeApp()}
@@ -1660,8 +1497,6 @@ export default function App() {
             />
           ) : (
             <SettingsScreen
-              lang={lang}
-              onLangChange={changeLang}
               themeDark={themeDark}
               onToggleTheme={toggleTheme}
               reduceMotion={reduceMotion}
@@ -1678,7 +1513,7 @@ export default function App() {
         </div>
       </div>
 
-      <TabBar active={resolvedTab} fileCount={files.length} lang={lang} onTab={goTab} />
+      <TabBar active={resolvedTab} fileCount={files.length} onTab={goTab} />
 
       {toast && (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-5">
