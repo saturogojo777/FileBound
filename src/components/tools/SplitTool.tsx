@@ -262,7 +262,7 @@ export default function SplitTool() {
                     {parts.map((p) => (
                       <li key={p.name} className="flex justify-between gap-4">
                         <span className="truncate">{p.name}</span>
-                        <span className="text-ink/55">{formatFileSize(p.bytes.byteLength)}</span>
+                        <span className="text-muted">{formatFileSize(p.bytes.byteLength)}</span>
                       </li>
                     ))}
                   </ul>

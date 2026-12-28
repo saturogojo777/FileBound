@@ -33,6 +33,7 @@
     "@capacitor/core": "^7.6.11",
     "@capacitor/filesystem": "^7.1.9",
     "@capacitor/share": "^7.0.4",
+    "@capacitor/splash-screen": "^7.0.5",
     "@capacitor/status-bar": "^7.0.6",
     "@fontsource-variable/fraunces": "^6.0.0",
     "@fontsource-variable/inter": "^6.0.0",

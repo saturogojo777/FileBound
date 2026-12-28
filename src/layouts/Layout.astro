@@ -50,6 +50,17 @@ const jsonLd = {
           : 'width=device-width, initial-scale=1'
       }
     />
+    <style>
+      /* Pre-CSS paint guard: match the splash/WebView background so a
+         dark-mode cold start never flashes cream before global.css
+         (and the theme script below) have loaded. */
+      body {
+        background-color: #f3f1ec;
+      }
+      html.dark body {
+        background-color: #14161a;
+      }
+    </style>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#22505A" />

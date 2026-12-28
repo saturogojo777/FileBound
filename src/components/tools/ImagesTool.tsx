@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { formatFileSize, imagesToPdf, outputPdfName, sniffImageFormat } from '../../lib';
 import type { ImageOrientation, ImagePageSize } from '../../lib';
 import { uid } from '../../ui/files';
@@ -126,8 +127,9 @@ export default function ImagesTool() {
         entry.height = h;
         if (decoded instanceof ImageBitmap) decoded.close();
       } catch {
-        entry.error =
-          'This browser can’t read that image format. Try a PNG or JPEG (HEIC photos need conversion first in most browsers).';
+        entry.error = Capacitor.isNativePlatform()
+          ? 'This image format can’t be read on this device. Try a PNG or JPEG (HEIC needs conversion first).'
+          : 'This browser can’t read that image format. Try a PNG or JPEG (HEIC photos need conversion first in most browsers).';
       }
       made.push(entry);
     }
@@ -199,7 +201,11 @@ export default function ImagesTool() {
         multiple
         onFiles={(f) => void onFiles(f)}
         title="Tap to select images"
-        hint="JPG and PNG embed at full quality. WebP/GIF are converted in your browser first."
+        hint={
+          Capacitor.isNativePlatform()
+            ? 'JPG and PNG embed at full quality. WebP/GIF are converted on this device first.'
+            : 'JPG and PNG embed at full quality. WebP/GIF are converted in your browser first.'
+        }
         disabled={busy}
       />
 
@@ -238,7 +244,7 @@ export default function ImagesTool() {
                       }
                     />
                     {!known && !img.error && (
-                      <span className="absolute inset-0 flex items-center justify-center text-xs text-ink/40">
+                      <span className="absolute inset-0 flex items-center justify-center text-xs text-muted">
                         …
                       </span>
                     )}

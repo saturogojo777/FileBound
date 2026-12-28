@@ -81,6 +81,7 @@ export default function WatermarkTool() {
   const [imageName, setImageName] = useState('');
   const [imageError, setImageError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [previewAspect, setPreviewAspect] = useState<number | null>(null);
   const [pageWidthPt, setPageWidthPt] = useState(612);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -333,22 +334,39 @@ export default function WatermarkTool() {
 
               <div className="grid gap-5 sm:grid-cols-4">
                 <div>
-                  <label className={labelClass} htmlFor="wm-layout">
+                  <span className={labelClass} id="wm-layout-label">
                     Layout
-                  </label>
-                  <select
-                    id="wm-layout"
-                    className={inputClass}
-                    value={layout}
-                    onChange={(e) => {
-                      setLayout(e.target.value as WatermarkLayout);
-                      reset();
-                    }}
+                  </span>
+                  <div
+                    role="group"
+                    aria-labelledby="wm-layout-label"
+                    className="flex gap-1 rounded-lg border border-rule bg-paper p-1"
                   >
-                    <option value="diagonal">Diagonal</option>
-                    <option value="center">Centre</option>
-                    <option value="tiled">Tiled</option>
-                  </select>
+                    {(
+                      [
+                        ['diagonal', 'Diagonal'],
+                        ['center', 'Centre'],
+                        ['tiled', 'Tiled'],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={layout === value}
+                        onClick={() => {
+                          setLayout(value);
+                          reset();
+                        }}
+                        className={`flex-1 rounded-md px-2 py-2 text-sm font-medium transition ${
+                          layout === value
+                            ? 'bg-accent text-paper shadow-sm'
+                            : 'text-ink/70 hover:text-accent'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <div>
                   <label className={labelClass} htmlFor="wm-rotation">
@@ -464,10 +482,23 @@ export default function WatermarkTool() {
               {preview && (
                 <div>
                   <span className={labelClass}>Preview — page 1</span>
-                  <div className="relative mx-auto max-w-md overflow-hidden rounded-lg border border-rule bg-white">
-                    <img src={preview} alt="First page preview" className="block w-full" />
+                  <div
+                    className="relative mx-auto max-w-md isolate overflow-hidden rounded-lg border border-rule bg-white"
+                    style={previewAspect ? { aspectRatio: String(previewAspect) } : undefined}
+                  >
+                    <img
+                      src={preview}
+                      alt="First page preview"
+                      className="block h-full w-full object-contain"
+                      onLoad={(e) => {
+                        const img = e.currentTarget;
+                        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                          setPreviewAspect(img.naturalWidth / img.naturalHeight);
+                        }
+                      }}
+                    />
                     <div
-                      className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                      className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
                       aria-hidden="true"
                     >
                       {mode === 'text' && layout === 'tiled' ? (

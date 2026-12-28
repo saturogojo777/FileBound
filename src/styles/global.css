@@ -14,6 +14,9 @@
   --color-accent-deep: #193e46;
   --color-accent-tint: #22505a14;
   --color-rule: #d9d2c4;
+  /* Secondary/helper text. Must stay >= 4.5:1 on paper and card in
+     both themes (see design-tokens.test.ts). */
+  --color-muted: #6e6a5e;
   --color-brick: #a33b2e;
   --color-success: #2f6b4f;
 
@@ -225,6 +228,7 @@ html.dark {
   --color-accent-deep: #4d8b97;
   --color-accent-tint: #63a7b226;
   --color-rule: #32363f;
+  --color-muted: #9aa4b2;
   --color-brick: #cb7263;
   --color-success: #63b08c;
   color-scheme: dark;

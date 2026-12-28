@@ -4,6 +4,8 @@ export interface ToolDef {
   name: string;
   tagline: string;
   description: string;
+  /** Native APK variant of `description` when it mentions the browser. */
+  nativeDescription?: string;
   href: string;
   metaDescription: string;
 }
@@ -16,6 +18,8 @@ export const tools: ToolDef[] = [
     tagline: 'Make it smaller',
     description:
       'Shrink a PDF for email or upload — real image recompression, right in your browser.',
+    nativeDescription:
+      'Shrink a PDF for email or upload — real image recompression, right on this device.',
     href: '/compress/',
     metaDescription:
       'Compress a PDF free, in your browser. Real image downsampling at Screen, eBook, Print or Prepress quality. No upload, no sign-up.',

@@ -6,6 +6,7 @@ import { formatFileSize } from '../../lib/download';
 import { SavedFilesStore } from '../../lib/files-store';
 import type { SavedFile } from '../../lib/files-store';
 import { Capacitor } from '@capacitor/core';
+import { SplashScreen } from '@capacitor/splash-screen';
 import { App as NativeApp } from '@capacitor/app';
 import { applySystemBars } from '../../ui/native-chrome';
 import { runBackGuard } from '../../ui/back-guard';
@@ -401,7 +402,7 @@ function SectionLabel({ title, right }: { title: string; right?: string }) {
   return (
     <div className="flex items-baseline justify-between">
       <h2 className="text-[11px] font-bold tracking-[0.16em] text-ink/60 uppercase">{title}</h2>
-      {right ? <span className="text-[11px] font-medium text-ink/40">{right}</span> : null}
+      {right ? <span className="text-[11px] font-medium text-muted">{right}</span> : null}
     </div>
   );
 }
@@ -421,14 +422,14 @@ function ToolListSection({ onOpenTool }: { onOpenTool: (slug: string) => void })
   return (
     <section className="mt-7">
       <div className="fb-rise relative" style={{ animationDelay: '180ms' }}>
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-4 h-[18px] w-[18px] -translate-y-1/2 text-ink/35" />
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-4 h-[18px] w-[18px] -translate-y-1/2 text-muted" />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t.searchPlaceholder}
           aria-label={t.searchAria}
-          className="w-full rounded-full border border-rule bg-card py-3 pr-4 pl-11 text-[15px] text-ink shadow-[0_1px_2px_rgba(27,30,34,0.05)] transition-colors outline-none placeholder:text-ink/35 focus:border-accent focus:ring-2 focus:ring-accent/20"
+          className="w-full rounded-full border border-rule bg-card py-3 pr-4 pl-11 text-[15px] text-ink shadow-[0_1px_2px_rgba(27,30,34,0.05)] transition-colors outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/20"
         />
       </div>
 
@@ -450,9 +451,9 @@ function ToolListSection({ onOpenTool }: { onOpenTool: (slug: string) => void })
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-semibold text-ink">{tool.name}</span>
-              <span className="block truncate text-[13px] text-ink/55">{tool.tagline}</span>
+              <span className="block truncate text-[13px] text-muted">{tool.tagline}</span>
             </span>
-            <ChevronRightIcon className="h-4 w-4 shrink-0 text-ink/30 transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-accent" />
+            <ChevronRightIcon className="h-4 w-4 shrink-0 text-muted transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-accent" />
           </button>
         ))}
         {filtered.length === 0 && (
@@ -578,10 +579,10 @@ function HomeScreen({
                   className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brick text-[9px] font-bold tracking-wide text-white"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold break-all [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden text-ink">
+                  <p className="truncate text-sm font-semibold text-ink" title={file.name}>
                     {file.name}
                   </p>
-                  <p className="text-xs text-ink/55">
+                  <p className="text-xs text-muted">
                     {formatFileSize(file.size)} · {timeAgo(file.createdAt)}
                   </p>
                 </div>
@@ -592,7 +593,7 @@ function HomeScreen({
       )}
 
       <p
-        className="fb-rise mt-10 text-center text-xs text-ink/40"
+        className="fb-rise mt-10 text-center text-xs text-muted"
         style={{ animationDelay: '300ms' }}
       >
         {t.homeNote}
@@ -683,10 +684,10 @@ function FilesScreen({
             >
               <FileBadge file={file} />
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold break-all [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden text-ink">
+                <p className="truncate text-[15px] font-semibold text-ink" title={file.name}>
                   {file.name}
                 </p>
-                <p className="text-[13px] text-ink/55">
+                <p className="text-[13px] text-muted">
                   {formatFileSize(file.size)} · {timeAgo(file.createdAt)}
                 </p>
               </div>
@@ -702,14 +703,14 @@ function FilesScreen({
                 type="button"
                 onClick={() => onRemove(file.id)}
                 aria-label={t.removeAria(file.name)}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink/40 transition-all duration-150 hover:text-brick active:scale-90"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-all duration-150 hover:text-brick active:scale-90"
               >
                 <TrashIcon className="h-4 w-4" />
               </button>
             </div>
           ))}
           <p
-            className="fb-rise px-1 pt-2 text-center text-xs leading-relaxed text-ink/45"
+            className="fb-rise px-1 pt-2 text-center text-xs leading-relaxed text-muted"
             style={{ animationDelay: '200ms' }}
           >
             {nativeSaved ? t.filesDiskNote : t.filesMemoryNote}
@@ -771,7 +772,7 @@ function SettingsRow({
         >
           {label}
         </span>
-        {sub ? <span className="block truncate text-[13px] text-ink/55">{sub}</span> : null}
+        {sub ? <span className="block truncate text-[13px] text-muted">{sub}</span> : null}
       </span>
       {right}
     </div>
@@ -871,7 +872,7 @@ function SettingsScreen(props: SettingsProps) {
               icon={<DownloadIcon className="h-4 w-4" />}
               label={t.installApp}
               sub={t.installSub}
-              right={<ChevronRightIcon className="h-4 w-4 text-ink/30" />}
+              right={<ChevronRightIcon className="h-4 w-4 text-muted" />}
             />
           </button>
         ) : (
@@ -879,7 +880,7 @@ function SettingsScreen(props: SettingsProps) {
             icon={<ShareIcon className="h-4 w-4" />}
             label={t.addHome}
             sub={t.addHomeSub}
-            right={<ChevronRightIcon className="h-4 w-4 text-ink/30" />}
+            right={<ChevronRightIcon className="h-4 w-4 text-muted" />}
           />
         )}
         <SettingsRow
@@ -896,7 +897,7 @@ function SettingsScreen(props: SettingsProps) {
                 {t.clear}
               </button>
             ) : (
-              <span className="text-sm text-ink/30">0</span>
+              <span className="text-sm text-muted">0</span>
             )
           }
         />
@@ -914,7 +915,7 @@ function SettingsScreen(props: SettingsProps) {
             icon={<InfoIcon className="h-4 w-4" />}
             label={t.about}
             sub={t.aboutSub}
-            right={<ChevronRightIcon className="h-4 w-4 text-ink/30" />}
+            right={<ChevronRightIcon className="h-4 w-4 text-muted" />}
           />
         </a>
         <a
@@ -925,13 +926,13 @@ function SettingsScreen(props: SettingsProps) {
             icon={<LockIcon className="h-4 w-4" />}
             label={t.privacy}
             sub={t.privacySub}
-            right={<ChevronRightIcon className="h-4 w-4 text-ink/30" />}
+            right={<ChevronRightIcon className="h-4 w-4 text-muted" />}
           />
         </a>
       </div>
 
       <p
-        className="fb-rise mt-6 text-center text-xs text-ink/40"
+        className="fb-rise mt-6 text-center text-xs text-muted"
         style={{ animationDelay: '300ms' }}
       >
         {t.versionLine}
@@ -943,6 +944,8 @@ function SettingsScreen(props: SettingsProps) {
 function ToolScreen({ tool, onBack }: { tool: ToolDef; onBack: () => void }) {
   const t = STR;
   const ToolComp = TOOL_COMPONENTS[tool.slug];
+  const description =
+    isNativeApp() && tool.nativeDescription ? tool.nativeDescription : tool.description;
   return (
     <div>
       <button
@@ -969,7 +972,7 @@ function ToolScreen({ tool, onBack }: { tool: ToolDef; onBack: () => void }) {
         className="fb-rise mt-2.5 max-w-[320px] text-[15px] leading-relaxed text-ink/70"
         style={{ animationDelay: '150ms' }}
       >
-        {tool.description}
+        {description}
       </p>
       <div className="mt-4">
         <PrivacyPill />
@@ -1024,7 +1027,7 @@ function TabBar({
           >
             <span
               className={`relative grid h-8 w-12 place-items-center rounded-full transition-all duration-300 ${
-                isActive ? 'bg-accent-tint text-accent' : 'text-ink/40 group-hover:text-ink/70'
+                isActive ? 'bg-accent-tint text-accent' : 'text-muted group-hover:text-ink/70'
               }`}
             >
               <Icon className="h-5 w-5" />
@@ -1038,7 +1041,7 @@ function TabBar({
               ) : null}
             </span>
             <span
-              className={`text-[10px] leading-none font-semibold transition-colors duration-200 ${isActive ? 'text-accent' : 'text-ink/45'}`}
+              className={`text-[10px] leading-none font-semibold transition-colors duration-200 ${isActive ? 'text-accent' : 'text-muted'}`}
             >
               {item.label}
             </span>
@@ -1109,7 +1112,9 @@ export default function App() {
     Capacitor.isNativePlatform() ? 'gone' : 'show',
   );
   const [reduceMotion, setReduceMotion] = useState(false);
-  const [themeDark, setThemeDark] = useState(false);
+  const [themeDark, setThemeDark] = useState(
+    () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'),
+  );
   const [online, setOnline] = useState(true);
   const [offlineReady, setOfflineReady] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -1161,7 +1166,13 @@ export default function App() {
      second branded hold). On web a short intro shows the logo+wordmark
      while fonts settle, then fades quickly. */
   useEffect(() => {
-    if (Capacitor.isNativePlatform()) return;
+    if (Capacitor.isNativePlatform()) {
+      // The native splash is held by launchAutoHide:false (BUG-01) —
+      // dismiss it now that React has painted, so there is no gap
+      // between the splash lockup and the app UI.
+      void SplashScreen.hide().catch(() => undefined);
+      return;
+    }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const hold = reduced ? 120 : 450;
     const t1 = window.setTimeout(() => setSplashPhase('hide'), hold);
@@ -1445,7 +1456,7 @@ export default function App() {
             >
               FileBound
             </p>
-            <p className="fb-rise mt-1.5 text-sm text-ink/55" style={{ animationDelay: '220ms' }}>
+            <p className="fb-rise mt-1.5 text-sm text-muted" style={{ animationDelay: '220ms' }}>
               {STR.splashTagline}
             </p>
             <span className="mt-6 flex gap-1.5" aria-hidden="true">
@@ -1460,6 +1471,16 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Opaque safe-area scrim (BUG-03): scrolled content must never
+          slide under the system status bar in edge-to-edge layouts.
+          Height collapses to 0 where the WebView reports no top
+          inset, so this is inert on desktop browsers. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-paper"
+        style={{ height: 'env(safe-area-inset-top, 0px)' }}
+      />
 
       <div ref={scrollRef} className="fb-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div
@@ -1513,7 +1534,10 @@ export default function App() {
         </div>
       </div>
 
-      <TabBar active={resolvedTab} fileCount={files.length} onTab={goTab} />
+      {/* Bottom tab bar unmounts inside tools (BUG-12) so list-heavy
+          flows get the full height; Android Back and the tool's own
+          back button still leave the tool. */}
+      {!activeTool && <TabBar active={resolvedTab} fileCount={files.length} onTab={goTab} />}
 
       {toast && (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-5">
