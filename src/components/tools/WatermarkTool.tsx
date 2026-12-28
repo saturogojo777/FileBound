@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  formatFileSize,
   loadPdf,
   outputPdfName,
   parsePageRanges,
@@ -16,8 +15,9 @@ import {
   EntryRow,
   ErrorBox,
   Notice,
+  ProcessingProgressPage,
+  ResultSummaryPage,
   SizeNotice,
-  Spinner,
   btnPrimary,
   hintClass,
   inputClass,
@@ -200,6 +200,29 @@ export default function WatermarkTool() {
 
   return (
     <div className="space-y-6">
+      {busy && entry && (
+        <ProcessingProgressPage
+          fileName={entry.name}
+          stages={['Reading', 'Stamping', 'Finishing']}
+          stageIndex={1}
+          subStage="Adding the watermark on this device…"
+          totalBytes={entry.size}
+        />
+      )}
+
+      {result && resultUrl && entry && (
+        <ResultSummaryPage
+          heading="Watermark added"
+          beforeBytes={entry.size}
+          afterBytes={result.byteLength}
+          pageCount={entry.pageCount ?? undefined}
+          openHref={resultUrl}
+          openName={outputPdfName(entry.name, 'watermarked')}
+          openLabel="Download watermarked PDF"
+          onClose={() => setResult(null)}
+        />
+      )}
+
       <DropArea
         accept=".pdf,application/pdf"
         onFiles={(f) => void onFiles(f)}
@@ -554,17 +577,8 @@ export default function WatermarkTool() {
                 disabled={!canRun}
                 onClick={() => void apply()}
               >
-                {busy ? <Spinner label="Stamping…" /> : 'Add watermark'}
+                Add watermark
               </button>
-              {result && resultUrl && (
-                <a
-                  className={`${btnPrimary} ml-3`}
-                  href={resultUrl}
-                  download={outputPdfName(entry.name, 'watermarked')}
-                >
-                  ↓ Download ({formatFileSize(result.byteLength)})
-                </a>
-              )}
             </div>
           )}
         </section>

@@ -1,7 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { ReactNode } from 'react';
-import { assessTotalSize, formatFileSize, toFriendlyError } from '../../lib';
+import {
+  assessTotalSize,
+  estimateEtaSeconds,
+  formatDuration,
+  formatEta,
+  formatFileSize,
+  toFriendlyError,
+} from '../../lib';
 import type { PdfEntry } from '../../ui/files';
 import { bytesToObjectUrl } from '../../ui/files';
 import { setBackGuard } from '../../ui/back-guard';
@@ -330,41 +337,46 @@ export function ProcessingScreen({
   );
 }
 
-function formatElapsed(totalSeconds: number): string {
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
+/* ------------------------------------------------------------------ */
+/* PR2 shared job chrome: one progress page + one result page for     */
+/* every tool (BUG-09/10/18), plus a per-tool error boundary.         */
+/* ------------------------------------------------------------------ */
+
+export interface ProcessingProgressPageProps {
+  /** Resulting file name, shown truncated on its own line. */
+  fileName?: string;
+  /** Pre-formatted input size label, e.g. "4.2 MB". */
+  fileSizeLabel?: string;
+  /** Stage stepper labels, e.g. ['Reading', 'Compressing', 'Finishing']. */
+  stages?: string[];
+  stageIndex?: number;
+  /** Live sub-stage text ("Recognising page 3 of 12…", ladder detail…). */
+  subStage?: string | null;
+  /** Real measured progress 0..1, or null when unmeasurable. */
+  fraction?: number | null;
+  pageCurrent?: number;
+  pageTotal?: number;
+  /** Input size in bytes — drives the large-file RAM banner (>100 MB). */
+  totalBytes?: number;
+  warning?: ReactNode;
+  hint?: string;
+  onCancel?: () => void;
 }
 
-/**
- * The "working" view: file name + size, a light animation, a progress bar
- * that is REAL when the engine reports pages done (fraction 0..1), and an
- * honest indeterminate slide when it can't be measured — never a fake
- * percentage. One clear Cancel button with an inline confirmation; the
- * Android Back button routes to the same confirmation via the back guard.
- */
-export function ProcessingProgress({
+export function ProcessingProgressPage({
   fileName,
-  fileSize,
-  stepLabel,
-  fraction,
-  detail,
+  fileSizeLabel,
+  stages,
+  stageIndex = 0,
+  subStage,
+  fraction = null,
+  pageCurrent,
+  pageTotal,
+  totalBytes,
   warning,
+  hint,
   onCancel,
-}: {
-  fileName: string;
-  /** Pre-formatted size, e.g. "4.2 MB". */
-  fileSize: string;
-  /** What is happening right now, e.g. "Compressing — page 3 of 12". */
-  stepLabel: string;
-  /** Real measured progress 0..1, or null when unmeasurable. */
-  fraction: number | null;
-  /** Optional secondary line (target-mode ladder detail). */
-  detail?: string | null;
-  /** Optional warning shown under the step label (e.g. scanned-document notice). */
-  warning?: string | null;
-  onCancel: () => void;
-}) {
+}: ProcessingProgressPageProps) {
   const [seconds, setSeconds] = useState(0);
   const [confirming, setConfirming] = useState(false);
 
@@ -374,11 +386,14 @@ export function ProcessingProgress({
   }, []);
 
   useEffect(() => {
+    if (!onCancel) return;
     setBackGuard(() => setConfirming(true));
     return () => setBackGuard(null);
-  }, []);
+  }, [onCancel]);
 
   const pct = fraction !== null ? Math.round(Math.min(1, Math.max(0, fraction)) * 100) : null;
+  const stepsDone = pageCurrent ?? (fraction !== null ? Math.round(fraction * 20) : 0);
+  const eta = estimateEtaSeconds(seconds, fraction, stepsDone);
 
   return (
     <ProcessingScreen heading="Working…">
@@ -389,14 +404,45 @@ export function ProcessingProgress({
         >
           ↓
         </div>
-        <p className="font-display text-lg font-semibold truncate text-ink" title={fileName}>
-          {fileName}
-        </p>
-        <p className="mt-1 text-sm text-ink/60">
-          {fileSize}
-          {detail ? ` · ${detail}` : ''}
-        </p>
+        {fileName && (
+          <p className="truncate font-display text-lg font-semibold text-ink" title={fileName}>
+            {fileName}
+          </p>
+        )}
+        {fileSizeLabel && <p className="mt-1 text-sm text-muted">{fileSizeLabel}</p>}
       </div>
+
+      {stages && stages.length > 0 && (
+        <ol className="mt-8 flex items-start justify-between gap-2" aria-label="Progress stages">
+          {stages.map((label, i) => {
+            const done = i < stageIndex;
+            const current = i === stageIndex;
+            return (
+              <li key={label} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className={`grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold ${
+                    done
+                      ? 'bg-accent text-paper'
+                      : current
+                        ? 'bg-accent text-paper ring-4 ring-accent-tint'
+                        : 'border border-rule bg-card text-muted'
+                  }`}
+                >
+                  {done ? '✓' : i + 1}
+                </span>
+                <span
+                  className={`max-w-full truncate text-[11px] leading-tight font-medium ${
+                    current ? 'text-ink' : 'text-muted'
+                  }`}
+                >
+                  {label}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       <div
         className="mt-8 h-2.5 overflow-hidden rounded-full bg-rule"
@@ -404,7 +450,7 @@ export function ProcessingProgress({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct ?? undefined}
-        aria-label={stepLabel}
+        aria-label={subStage ?? 'Working'}
       >
         {pct !== null ? (
           <div
@@ -415,16 +461,41 @@ export function ProcessingProgress({
           <div className="fb-indeterminate-fill h-full w-1/3 rounded-full bg-accent" />
         )}
       </div>
-      <div className="mt-3 flex items-baseline justify-between text-sm">
-        <p className="min-w-0 flex-1 text-ink/75">{stepLabel}</p>
+
+      <div className="mt-3 flex items-baseline justify-between gap-3 text-sm">
+        <p className="min-w-0 flex-1 text-ink/75">
+          {subStage ?? 'Working on this device…'}
+          {pageTotal !== undefined && pageCurrent !== undefined && (
+            <span className="text-muted">
+              {' '}
+              · Page {Math.min(pageCurrent, pageTotal)} of {pageTotal}
+            </span>
+          )}
+        </p>
         <p
-          className="ml-3 shrink-0 text-muted tabular-nums"
-          aria-label={`Elapsed ${formatElapsed(seconds)}`}
+          className="shrink-0 text-muted tabular-nums"
+          aria-label={`Elapsed ${formatDuration(seconds)}`}
         >
-          {formatElapsed(seconds)}
+          {formatDuration(seconds)}
         </p>
       </div>
-      {pct !== null && <p className="mt-1 text-right text-xs text-muted tabular-nums">{pct}%</p>}
+      {(pct !== null || eta !== null) && (
+        <p className="mt-1 text-right text-xs text-muted tabular-nums">
+          {pct !== null ? `${pct}%` : ''}
+          {eta !== null ? `${pct !== null ? ' · ' : ''}${formatEta(eta)}` : ''}
+        </p>
+      )}
+
+      {hint && <p className="mt-3 text-center text-xs leading-relaxed text-muted">{hint}</p>}
+
+      {totalBytes !== undefined && totalBytes > 100 * 1024 * 1024 && (
+        <div className="mt-4 text-left">
+          <Notice tone="warn">
+            Large file — this may take a few minutes and use extra memory. Keep FileBound open while
+            it works.
+          </Notice>
+        </div>
+      )}
 
       {warning && (
         <div className="mt-4 text-left">
@@ -432,34 +503,202 @@ export function ProcessingProgress({
         </div>
       )}
 
-      <div className="mt-10">
-        {confirming ? (
-          <div className="rounded-2xl border border-rule bg-card p-5 text-center">
-            <p className="font-medium text-ink">Cancel this?</p>
-            <p className="mt-1 text-sm text-ink/60">
-              The file you&apos;re processing won&apos;t be saved.
-            </p>
-            <div className="mt-4 flex items-center justify-center gap-3">
-              <button type="button" className={btnGhost} onClick={() => setConfirming(false)}>
-                Keep going
-              </button>
-              <button
-                type="button"
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-brick px-6 py-3 text-sm font-semibold text-white transition hover:opacity-90"
-                onClick={onCancel}
-              >
-                Yes, cancel
+      {onCancel && (
+        <div className="mt-10">
+          {confirming ? (
+            <div className="rounded-2xl border border-rule bg-card p-5 text-center">
+              <p className="font-medium text-ink">Cancel this?</p>
+              <p className="mt-1 text-sm text-muted">
+                The file you&apos;re processing won&apos;t be saved.
+              </p>
+              <div className="mt-4 flex items-center justify-center gap-3">
+                <button type="button" className={btnGhost} onClick={() => setConfirming(false)}>
+                  Keep going
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-brick px-6 py-3 text-sm font-semibold text-white transition hover:opacity-90"
+                  onClick={onCancel}
+                >
+                  Yes, cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="text-center">
+              <button type="button" className={btnGhost} onClick={() => setConfirming(true)}>
+                Cancel
               </button>
             </div>
-          </div>
-        ) : (
-          <div className="text-center">
-            <button type="button" className={btnGhost} onClick={() => setConfirming(true)}>
-              Cancel
-            </button>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </ProcessingScreen>
   );
+}
+
+export interface ResultSummaryAction {
+  label: string;
+  onClick: () => void;
+}
+
+export interface ResultSummaryPageProps {
+  heading: string;
+  detail?: string | null;
+  /** Input size — enables the before → after delta line with this. */
+  beforeBytes?: number;
+  afterBytes?: number;
+  pageCount?: number;
+  /** Honest caveat chip, e.g. bookmarks not carried over by copyPages. */
+  caveat?: string | null;
+  /** Anchor download (blob URL) — the primary "Open/Download" action. */
+  openHref?: string;
+  openName?: string;
+  openLabel?: string;
+  /** Button-style open (native save flows that need async handling). */
+  onOpen?: () => void;
+  openButtonLabel?: string;
+  primaryAction?: ResultSummaryAction;
+  secondaryAction?: ResultSummaryAction;
+  /** Full footer override (e.g. Compress multi-file results). */
+  footer?: ReactNode;
+  /** Required unless `footer` supplies its own close/done action. */
+  onClose?: () => void;
+  closeLabel?: string;
+  children?: ReactNode;
+}
+
+export function ResultSummaryPage({
+  heading,
+  detail,
+  beforeBytes,
+  afterBytes,
+  pageCount,
+  caveat,
+  openHref,
+  openName,
+  openLabel = 'Download',
+  onOpen,
+  openButtonLabel = 'Open',
+  primaryAction,
+  secondaryAction,
+  footer,
+  onClose,
+  closeLabel = 'Done',
+  children,
+}: ResultSummaryPageProps) {
+  const hasOpen = Boolean(openHref || onOpen);
+  const showDelta = beforeBytes !== undefined && afterBytes !== undefined;
+  const savedPct =
+    showDelta && beforeBytes > 0 && afterBytes < beforeBytes
+      ? Math.round((1 - afterBytes / beforeBytes) * 100)
+      : null;
+
+  const defaultFooter = (
+    <>
+      {openHref && (
+        <a className={btnPrimary} href={openHref} download={openName}>
+          ↓ {openLabel}
+        </a>
+      )}
+      {onOpen && (
+        <button type="button" className={btnPrimary} onClick={onOpen}>
+          {openButtonLabel}
+        </button>
+      )}
+      {primaryAction && (
+        <button
+          type="button"
+          className={hasOpen ? btnGhost : btnPrimary}
+          onClick={primaryAction.onClick}
+        >
+          {primaryAction.label}
+        </button>
+      )}
+      {secondaryAction && (
+        <button type="button" className={btnGhost} onClick={secondaryAction.onClick}>
+          {secondaryAction.label}
+        </button>
+      )}
+      {onClose && (
+        <button type="button" className={btnGhost} onClick={onClose}>
+          {closeLabel}
+        </button>
+      )}
+    </>
+  );
+
+  return (
+    <ProcessingScreen heading={heading} footer={footer ?? defaultFooter}>
+      <div className="text-center">
+        <div
+          aria-hidden="true"
+          className="fb-pop mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full bg-success/15 text-3xl font-bold text-success"
+        >
+          ✓
+        </div>
+        {detail && <p className="mt-1.5 text-sm text-muted">{detail}</p>}
+        {showDelta && (
+          <p className="mt-1 text-sm text-muted tabular-nums">
+            {formatFileSize(beforeBytes)} → {formatFileSize(afterBytes)}
+            {savedPct !== null ? ` · ${savedPct}% smaller` : ' · size unchanged'}
+          </p>
+        )}
+        {pageCount !== undefined && (
+          <p className="mt-1 text-sm text-muted">
+            {pageCount} {pageCount === 1 ? 'page' : 'pages'}
+          </p>
+        )}
+      </div>
+      {caveat && (
+        <div className="mt-5 text-left">
+          <Notice tone="info">{caveat}</Notice>
+        </div>
+      )}
+      {children && <div className="mt-6">{children}</div>}
+    </ProcessingScreen>
+  );
+}
+
+/**
+ * Per-tool error boundary: one bad file must never crash the whole
+ * app. Shows a friendly recovery card with a reset that remounts the
+ * tool in its initial state.
+ */
+export class ToolErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error): { error: Error } {
+    return { error };
+  }
+
+  componentDidCatch(): void {
+    /* Recovery UI below is the handling; keep the console clean. */
+  }
+
+  reset = (): void => {
+    this.setState({ error: null });
+  };
+
+  render(): ReactNode {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="rounded-2xl border border-rule bg-card p-6 text-center" role="alert">
+        <p className="font-display text-xl font-semibold text-ink">This tool hit a problem</p>
+        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted">
+          The file may be damaged, encrypted in an unsupported way, or too large to process on this
+          device. Try another file — nothing was uploaded or changed.
+        </p>
+        <button type="button" className={`${btnPrimary} mt-4`} onClick={this.reset}>
+          Try again
+        </button>
+        <details className="mt-4 text-left">
+          <summary className="cursor-pointer text-xs font-medium text-muted">
+            Technical details
+          </summary>
+          <p className="mt-1.5 text-xs break-all text-muted">{this.state.error.message}</p>
+        </details>
+      </div>
+    );
+  }
 }

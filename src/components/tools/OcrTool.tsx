@@ -17,9 +17,9 @@ import {
   EntryRow,
   ErrorBox,
   Notice,
+  ProcessingProgressPage,
+  ResultSummaryPage,
   SizeNotice,
-  Spinner,
-  btnGhost,
   btnPrimary,
   hintClass,
   isSizeBlocked,
@@ -175,8 +175,6 @@ export default function OcrTool() {
     cancelRef.current = true;
   };
 
-  const pct = pageTotal > 0 ? Math.round((pageDone / pageTotal) * 100) : 0;
-
   return (
     <div className="space-y-6">
       <DropArea
@@ -205,10 +203,14 @@ export default function OcrTool() {
             </p>
           )}
 
-          {phase === 'checking' && (
-            <div className="mt-4">
-              <Spinner label="Checking whether this PDF already has a text layer…" />
-            </div>
+          {phase === 'checking' && entry && (
+            <ProcessingProgressPage
+              fileName={entry.name}
+              stages={['Checking', 'Recognising text', 'Building PDF']}
+              stageIndex={0}
+              subStage="Checking whether this PDF already has a text layer…"
+              totalBytes={entry.size}
+            />
           )}
 
           {hasText && phase !== 'running' && phase !== 'done' && (
@@ -231,25 +233,18 @@ export default function OcrTool() {
           )}
 
           {phase === 'running' && (
-            <div className="mt-5 space-y-2.5" aria-live="polite">
-              <div className="flex items-center justify-between gap-3">
-                <Spinner
-                  label={`Recognising page ${Math.min(pageDone + 1, pageTotal)} of ${pageTotal}…`}
-                />
-                <button type="button" className={btnGhost} onClick={cancel}>
-                  Cancel
-                </button>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-rule/60">
-                <div
-                  className="h-full rounded-full bg-accent transition-all duration-300"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              <p className={hintClass}>
-                First run downloads the English OCR model (≈2 MB) once; after that it works offline.
-              </p>
-            </div>
+            <ProcessingProgressPage
+              fileName={entry.name}
+              stages={['Checking', 'Recognising text', 'Building PDF']}
+              stageIndex={1}
+              subStage={`Recognising page ${Math.min(pageDone + 1, pageTotal)} of ${pageTotal}`}
+              fraction={pageTotal > 0 ? pageDone / pageTotal : null}
+              pageCurrent={pageDone}
+              pageTotal={pageTotal}
+              totalBytes={entry.size}
+              hint="First run downloads the English OCR model (≈2 MB) once; after that it works offline."
+              onCancel={cancel}
+            />
           )}
 
           <div className="mt-5 space-y-3">
@@ -262,43 +257,37 @@ export default function OcrTool() {
                 disabled={!canRun}
                 onClick={() => void run()}
               >
-                {phase === 'checking' ? <Spinner label="Checking…" /> : 'Make searchable (OCR)'}
+                Make searchable (OCR)
               </button>
             )}
 
             {phase === 'done' && resultPdf && entry && (
-              <div className="space-y-3">
-                <Notice tone="info">
-                  Done — {formatFileSize(resultPdf.byteLength)} searchable PDF with{' '}
-                  {resultText.length.toLocaleString()} characters of recognised text. Pages are
-                  pictures with a hidden text layer, so keep your original for perfect fidelity.
-                </Notice>
-                <div className="flex flex-wrap gap-3">
-                  {resultUrl && (
-                    <a
-                      className={btnPrimary}
-                      href={resultUrl}
-                      download={outputPdfName(entry.name, 'ocr')}
-                    >
-                      ↓ Searchable PDF
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    className={btnGhost}
-                    disabled={!resultText}
-                    onClick={() =>
-                      downloadBytes(
-                        new TextEncoder().encode(resultText),
-                        `${slugifyBaseName(entry.name)}.txt`,
-                        'text/plain',
-                      )
-                    }
-                  >
-                    ↓ Plain text (.txt)
-                  </button>
-                </div>
-              </div>
+              <ResultSummaryPage
+                heading="OCR complete"
+                detail={`${formatFileSize(resultPdf.byteLength)} searchable PDF · ${resultText.length.toLocaleString()} characters recognised`}
+                beforeBytes={entry.size}
+                afterBytes={resultPdf.byteLength}
+                pageCount={entry.pageCount ?? undefined}
+                caveat="Pages are pictures with a hidden text layer, so keep your original for perfect fidelity."
+                openHref={resultUrl ?? undefined}
+                openName={outputPdfName(entry.name, 'ocr')}
+                openLabel="Download searchable PDF"
+                secondaryAction={
+                  resultText
+                    ? {
+                        label: 'Plain text (.txt)',
+                        onClick: () =>
+                          downloadBytes(
+                            new TextEncoder().encode(resultText),
+                            `${slugifyBaseName(entry.name)}.txt`,
+                            'text/plain',
+                            'ocr',
+                          ),
+                      }
+                    : undefined
+                }
+                onClose={() => setPhase('ready')}
+              />
             )}
           </div>
         </section>

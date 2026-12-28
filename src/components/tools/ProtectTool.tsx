@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { formatFileSize, outputPdfName, protectPdf, unlockPdf } from '../../lib';
+import { outputPdfName, protectPdf, unlockPdf } from '../../lib';
 import type { PdfPermissions } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
 import { makePdfEntry } from '../../ui/files';
@@ -8,8 +8,9 @@ import {
   EntryRow,
   ErrorBox,
   Notice,
+  ProcessingProgressPage,
+  ResultSummaryPage,
   SizeNotice,
-  Spinner,
   btnPrimary,
   hintClass,
   inputClass,
@@ -123,6 +124,34 @@ export default function ProtectTool() {
 
   return (
     <div className="space-y-6">
+      {busy && entry && (
+        <ProcessingProgressPage
+          fileName={entry.name}
+          stages={['Reading', mode === 'protect' ? 'Encrypting' : 'Removing password', 'Finishing']}
+          stageIndex={1}
+          subStage={mode === 'protect' ? 'Encrypting on this device…' : 'Removing the password…'}
+          totalBytes={entry.size}
+        />
+      )}
+
+      {result && resultUrl && entry && (
+        <ResultSummaryPage
+          heading={mode === 'protect' ? 'PDF protected' : 'Password removed'}
+          detail={
+            mode === 'protect'
+              ? 'Anyone with the password can open this file.'
+              : 'The password has been removed — this copy is no longer protected.'
+          }
+          beforeBytes={entry.size}
+          afterBytes={result.byteLength}
+          pageCount={entry.pageCount ?? undefined}
+          openHref={resultUrl}
+          openName={outputPdfName(entry.name, mode === 'protect' ? 'protected' : 'unlocked')}
+          openLabel={mode === 'protect' ? 'Download protected PDF' : 'Download unlocked PDF'}
+          onClose={() => setResult(null)}
+        />
+      )}
+
       <div className="flex gap-2" role="radiogroup" aria-label="Mode">
         {(
           [
@@ -391,7 +420,7 @@ export default function ProtectTool() {
                   disabled={!canProtect}
                   onClick={() => void runProtect()}
                 >
-                  {busy ? <Spinner label="Encrypting…" /> : 'Protect PDF'}
+                  Protect PDF
                 </button>
               ) : (
                 <button
@@ -400,20 +429,8 @@ export default function ProtectTool() {
                   disabled={!canUnlock}
                   onClick={() => void runUnlock()}
                 >
-                  {busy ? <Spinner label="Unlocking…" /> : 'Remove password'}
+                  Remove password
                 </button>
-              )}
-              {result && resultUrl && (
-                <a
-                  className={btnPrimary}
-                  href={resultUrl}
-                  download={outputPdfName(
-                    entry.name,
-                    mode === 'protect' ? 'protected' : 'unlocked',
-                  )}
-                >
-                  ↓ Download ({formatFileSize(result.byteLength)})
-                </a>
               )}
             </div>
           </div>

@@ -3,8 +3,15 @@ import type { ComponentType, ReactNode } from 'react';
 import { tools } from '../../data/tools';
 import type { ToolDef } from '../../data/tools';
 import { formatFileSize } from '../../lib/download';
-import { SavedFilesStore } from '../../lib/files-store';
-import type { SavedFile } from '../../lib/files-store';
+import {
+  addPersistentFile,
+  clearPersistentFiles,
+  getPersistentBlob,
+  listPersistentFiles,
+  removePersistentFile,
+} from '../../lib/persistent-files';
+import type { PersistentFileMeta } from '../../lib/persistent-files';
+import { ToolErrorBoundary } from '../tools/shared';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { App as NativeApp } from '@capacitor/app';
@@ -18,6 +25,18 @@ import {
 } from '../../ui/save';
 
 const isNativeApp = (): boolean => Capacitor.isNativePlatform();
+
+/** One Files-tab row: a vaulted file, a public-disk file, or both merged. */
+interface SavedFile {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  createdAt: number;
+  blob: Blob | null;
+  native?: { directory: 'Documents' | 'External'; uri?: string };
+  persistent?: { tool: string };
+}
 
 /**
  * FileBound app shell (/app) — the installable, mobile-first face of the
@@ -298,10 +317,10 @@ const STR = {
     `${n} ${n === 1 ? 'file' : 'files'} on this device · ${size}`,
   noFilesTitle: 'No files yet',
   noFilesBody:
-    'Create a PDF with any tool and it will show up here — kept only in this app’s memory, never uploaded.',
+    'Create a PDF with any tool and it will show up here — saved on this device, never uploaded.',
   browseTools: 'Browse tools',
   filesMemoryNote:
-    'Stored only in memory on this device. Refreshing clears this list — your files were never uploaded.',
+    'Saved on this device. Closing FileBound does not clear this list — your files were never uploaded.',
   filesDiskBody:
     'Create a PDF with any tool and save it — it appears here, in the FileBound folder on this device. Never uploaded.',
   filesDiskNote:
@@ -410,14 +429,19 @@ function SectionLabel({ title, right }: { title: string; right?: string }) {
 function ToolListSection({ onOpenTool }: { onOpenTool: (slug: string) => void }) {
   const t = STR;
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQuery(query), 180);
+    return () => window.clearTimeout(t);
+  }, [query]);
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     if (!q) return tools;
     return tools.filter((tool) => {
       const haystack = `${tool.name} ${tool.tagline} ${tool.description}`.toLowerCase();
       return haystack.includes(q);
     });
-  }, [query]);
+  }, [debouncedQuery]);
 
   return (
     <section className="mt-7">
@@ -979,9 +1003,11 @@ function ToolScreen({ tool, onBack }: { tool: ToolDef; onBack: () => void }) {
       </div>
       <div className="fb-rise mt-6" style={{ animationDelay: '200ms' }}>
         {ToolComp ? (
-          <Suspense fallback={<ToolSkeleton />}>
-            <ToolComp />
-          </Suspense>
+          <ToolErrorBoundary key={tool.slug}>
+            <Suspense fallback={<ToolSkeleton />}>
+              <ToolComp />
+            </Suspense>
+          </ToolErrorBoundary>
         ) : (
           <ToolSkeleton />
         )}
@@ -1055,15 +1081,16 @@ function TabBar({
 /* -------------------------------- app -------------------------------- */
 
 export default function App() {
-  const storeRef = useRef<SavedFilesStore | null>(null);
-  if (!storeRef.current) storeRef.current = new SavedFilesStore();
-  const store = storeRef.current;
-
   const [tab, setTab] = useState<TabId>('home');
   const [activeToolSlug, setActiveToolSlug] = useState<string | null>(null);
   const [toolReturnTab, setToolReturnTab] = useState<TabId>('home');
-  const [files, setFiles] = useState<SavedFile[]>(() => store.list());
+  const [persistentFiles, setPersistentFiles] = useState<PersistentFileMeta[]>([]);
   const [diskFiles, setDiskFiles] = useState<SavedFile[]>([]);
+
+  /** Re-read the persistent vault (IndexedDB metadata; bytes on demand). */
+  const refreshPersistentFiles = useCallback(async () => {
+    setPersistentFiles(await listPersistentFiles());
+  }, []);
 
   /** Re-read the real FileBound folder (Documents + app-specific fallback). */
   const refreshDiskFiles = useCallback(async () => {
@@ -1090,18 +1117,35 @@ export default function App() {
 
   useEffect(() => {
     void refreshDiskFiles();
-  }, [refreshDiskFiles]);
+    void refreshPersistentFiles();
+  }, [refreshDiskFiles, refreshPersistentFiles]);
 
   useEffect(() => {
-    if (tab === 'files') void refreshDiskFiles();
-  }, [tab, refreshDiskFiles]);
+    if (tab === 'files') {
+      void refreshDiskFiles();
+      void refreshPersistentFiles();
+    }
+  }, [tab, refreshDiskFiles, refreshPersistentFiles]);
 
-  /** Disk files first; in-memory session files not already on disk merge in. */
-  const mergedFiles = useMemo(() => {
-    const diskNames = new Set(diskFiles.map((f) => f.name));
-    const memoryOnly = files.filter((f) => !diskNames.has(f.name));
-    return [...diskFiles, ...memoryOnly].sort((a, b) => b.createdAt - a.createdAt);
-  }, [diskFiles, files]);
+  /**
+   * Vault files first (persistent across restarts — BUG-04); public
+   * disk files not already vaulted merge in beside them. A vault
+   * record wins over a same name+size disk entry to avoid duplicates.
+   */
+  const mergedFiles = useMemo<SavedFile[]>(() => {
+    const vaulted = new Set(persistentFiles.map((pf) => `${pf.name}::${pf.size}`));
+    const persistentRows: SavedFile[] = persistentFiles.map((pf) => ({
+      id: pf.id,
+      name: pf.name,
+      type: pf.type,
+      size: pf.size,
+      createdAt: pf.createdAt,
+      blob: null,
+      persistent: { tool: pf.tool },
+    }));
+    const diskOnly = diskFiles.filter((f) => !vaulted.has(`${f.name}::${f.size}`));
+    return [...persistentRows, ...diskOnly].sort((a, b) => b.createdAt - a.createdAt);
+  }, [diskFiles, persistentFiles]);
   const [toast, setToast] = useState<{
     id: number;
     name: string;
@@ -1120,16 +1164,18 @@ export default function App() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  /* Scroll preservation: remember each screen's offset on the way out
+     and restore it on the way back (tools return to the exact list
+     position the user left). */
+  const scrollPosRef = useRef(new Map<string, number>());
+  const pendingScrollRef = useRef<string | null>(null);
+  const rememberScroll = (key: string) => {
+    scrollPosRef.current.set(key, scrollRef.current?.scrollTop ?? 0);
+  };
 
   const activeTool = activeToolSlug ? tools.find((t) => t.slug === activeToolSlug) : undefined;
   const screenKey = activeTool ? `tool-${activeTool.slug}` : tab;
   const resolvedTab: TabId = activeTool ? 'tools' : tab;
-
-  /* files store sync */
-  useEffect(() => {
-    const unsubscribe = store.subscribe(() => setFiles(store.list()));
-    return unsubscribe;
-  }, [store]);
 
   /* capture downloads made inside tools (in-memory copies for Files tab) */
   useEffect(() => {
@@ -1144,7 +1190,12 @@ export default function App() {
         .then((r) => r.blob())
         .then((blob) => {
           if (blob.size === 0) return;
-          store.add({ name, type: blob.type || 'application/pdf', blob });
+          void addPersistentFile({
+            name,
+            type: blob.type || 'application/pdf',
+            blob,
+            tool: 'download',
+          }).then(() => refreshPersistentFiles());
           setToast({ id: Date.now(), name });
         })
         .catch(() => {
@@ -1153,7 +1204,7 @@ export default function App() {
     };
     document.addEventListener('click', handler, true);
     return () => document.removeEventListener('click', handler, true);
-  }, [store]);
+  }, [refreshPersistentFiles]);
 
   /* toast auto-dismiss */
   useEffect(() => {
@@ -1226,6 +1277,8 @@ export default function App() {
         return;
       }
       if (activeToolSlug) {
+        rememberScroll(`tool-${activeToolSlug}`);
+        pendingScrollRef.current = toolReturnTab;
         setActiveToolSlug(null);
         setTab(toolReturnTab);
         return;
@@ -1343,27 +1396,88 @@ export default function App() {
     setInstallPrompt(null);
   };
 
-  /* scroll back to top on screen change */
+  /* Restore the remembered scroll offset for the incoming screen
+     (0 for screens never visited). Instant jump — animating through
+     the list on return would be disorienting. */
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-  }, [screenKey, reduceMotion]);
+    const el = scrollRef.current;
+    if (!el) return;
+    const target =
+      pendingScrollRef.current === screenKey ? (scrollPosRef.current.get(screenKey) ?? 0) : 0;
+    pendingScrollRef.current = null;
+    const raf = requestAnimationFrame(() => {
+      el.scrollTop = target;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [screenKey]);
 
   const openTool = (slug: string, from: TabId) => {
+    rememberScroll(from);
+    pendingScrollRef.current = `tool-${slug}`;
     setToolReturnTab(from);
     setActiveToolSlug(slug);
   };
 
   const goTab = (next: TabId) => {
+    rememberScroll(tab);
+    pendingScrollRef.current = next;
     setActiveToolSlug(null);
     setTab(next);
   };
 
   const backFromTool = () => {
+    if (activeToolSlug) rememberScroll(`tool-${activeToolSlug}`);
+    pendingScrollRef.current = toolReturnTab;
     setActiveToolSlug(null);
     setTab(toolReturnTab);
   };
 
   const downloadSaved = async (file: SavedFile) => {
+    if (file.persistent) {
+      // Vault file: fetch the stored bytes, then save/share like any
+      // other download. The vault record itself is untouched.
+      const blob = await getPersistentBlob(file.id);
+      if (!blob) {
+        setToast({
+          id: Date.now(),
+          name: file.name,
+          error: 'This file is no longer stored on this device.',
+        });
+        return;
+      }
+      if (Capacitor.isNativePlatform()) {
+        try {
+          const data = await blobToBase64(blob);
+          const saved = await saveBytesNative(data, file.name);
+          void refreshDiskFiles();
+          setToast({
+            id: Date.now(),
+            name: saved.name,
+            detail:
+              saved.directory === 'External'
+                ? `Couldn't write to Documents — saved in app storage (${saved.folderPath})`
+                : undefined,
+          });
+        } catch (err) {
+          setToast({
+            id: Date.now(),
+            name: file.name,
+            error: err instanceof Error ? err.message : 'Could not save the file on this device.',
+          });
+        }
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name;
+      a.dataset.fbSaved = '1';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+      return;
+    }
     if (Capacitor.isNativePlatform()) {
       // Blob-anchor downloads are unreliable inside Android WebViews.
       // Save on-device instead — never overwriting an existing file —
@@ -1421,13 +1535,15 @@ export default function App() {
 
   const removeFile = (id: string) => {
     const target = mergedFiles.find((f) => f.id === id);
+    if (target?.persistent) {
+      void removePersistentFile(id).then(() => refreshPersistentFiles());
+      return;
+    }
     if (target?.native) {
       void deleteNativeFile(target.name, target.native.directory)
         .catch(() => undefined)
         .then(() => refreshDiskFiles());
-      return;
     }
-    store.remove(id);
   };
 
   return (
@@ -1527,8 +1643,10 @@ export default function App() {
               installed={installed}
               installAvailable={installPrompt !== null}
               onInstall={handleInstall}
-              fileCount={files.length}
-              onClearFiles={() => store.clear()}
+              fileCount={mergedFiles.length}
+              onClearFiles={() => {
+                void clearPersistentFiles().then(() => void refreshPersistentFiles());
+              }}
             />
           )}
         </div>
@@ -1537,7 +1655,7 @@ export default function App() {
       {/* Bottom tab bar unmounts inside tools (BUG-12) so list-heavy
           flows get the full height; Android Back and the tool's own
           back button still leave the tool. */}
-      {!activeTool && <TabBar active={resolvedTab} fileCount={files.length} onTab={goTab} />}
+      {!activeTool && <TabBar active={resolvedTab} fileCount={mergedFiles.length} onTab={goTab} />}
 
       {toast && (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-5">

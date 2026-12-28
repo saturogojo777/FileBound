@@ -7,8 +7,9 @@ import {
   DropArea,
   ErrorBox,
   Eyebrow,
+  ProcessingProgressPage,
+  ResultSummaryPage,
   SizeNotice,
-  Spinner,
   btnPrimary,
   btnSmall,
   hintClass,
@@ -196,6 +197,30 @@ export default function ImagesTool() {
 
   return (
     <div className="space-y-6">
+      {busy && (
+        <ProcessingProgressPage
+          fileName={images[0]?.name}
+          stages={['Reading images', 'Building PDF', 'Finishing']}
+          stageIndex={1}
+          subStage="Building the PDF on this device…"
+          totalBytes={totalBytes}
+        />
+      )}
+
+      {result && resultUrl && (
+        <ResultSummaryPage
+          heading="PDF created"
+          detail={`${images.length} ${images.length === 1 ? 'image' : 'images'}`}
+          beforeBytes={totalBytes}
+          afterBytes={result.byteLength}
+          pageCount={images.length}
+          openHref={resultUrl}
+          openName={outputPdfName(images[0]?.name ?? 'images.pdf', 'images')}
+          openLabel="Download PDF"
+          onClose={() => setResult(null)}
+        />
+      )}
+
       <DropArea
         accept="image/png,image/jpeg,image/webp,image/gif,image/*"
         multiple
@@ -371,17 +396,8 @@ export default function ImagesTool() {
               disabled={!canBuild}
               onClick={() => void build()}
             >
-              {busy ? <Spinner label="Building PDF…" /> : 'Create PDF'}
+              Create PDF
             </button>
-            {result && resultUrl && (
-              <a
-                className={`${btnPrimary} ml-3`}
-                href={resultUrl}
-                download={outputPdfName(images[0]?.name ?? 'images.pdf', 'images')}
-              >
-                ↓ Download ({formatFileSize(result.byteLength)})
-              </a>
-            )}
           </div>
         </section>
       )}

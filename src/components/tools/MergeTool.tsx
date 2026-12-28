@@ -8,8 +8,9 @@ import {
   EntryRow,
   ErrorBox,
   Eyebrow,
+  ProcessingProgressPage,
+  ResultSummaryPage,
   SizeNotice,
-  Spinner,
   btnGhost,
   btnPrimary,
   hintClass,
@@ -109,6 +110,41 @@ export default function MergeTool() {
 
   return (
     <div className="space-y-6">
+      {busy && (
+        <ProcessingProgressPage
+          fileName={entries[0]?.name}
+          stages={['Reading files', 'Merging', 'Finishing']}
+          stageIndex={1}
+          subStage="Merging PDFs on this device…"
+          totalBytes={totalBytes}
+        />
+      )}
+
+      {result && resultUrl && (
+        <ResultSummaryPage
+          heading="Merge complete"
+          detail={`${entries.length} ${entries.length === 1 ? 'file' : 'files'} combined`}
+          beforeBytes={totalBytes}
+          afterBytes={result.byteLength}
+          pageCount={entries.reduce((s, e) => s + (e.pageCount ?? 0), 0) || undefined}
+          caveat="Bookmarks and form fields aren't carried over when pages are copied into a new file."
+          openHref={resultUrl}
+          openName={outputPdfName(entries[0]?.name ?? 'document.pdf', 'merged')}
+          openLabel="Download merged PDF"
+          primaryAction={{
+            label: 'Save a copy',
+            onClick: () =>
+              downloadBytes(
+                result,
+                outputPdfName(entries[0]?.name ?? 'document.pdf', 'merged'),
+                'application/pdf',
+                'merge',
+              ),
+          }}
+          onClose={() => setResult(null)}
+        />
+      )}
+
       <DropArea
         accept=".pdf,application/pdf"
         multiple
@@ -211,31 +247,8 @@ export default function MergeTool() {
                 disabled={!canMerge}
                 onClick={() => void merge()}
               >
-                {busy ? <Spinner label="Merging…" /> : 'Merge PDFs'}
+                Merge PDFs
               </button>
-              {result && resultUrl && (
-                <>
-                  <a
-                    className={btnPrimary}
-                    href={resultUrl}
-                    download={outputPdfName(entries[0]?.name ?? 'document.pdf', 'merged')}
-                  >
-                    ↓ Download merged PDF ({formatFileSize(result.byteLength)})
-                  </a>
-                  <button
-                    type="button"
-                    className={btnGhost}
-                    onClick={() =>
-                      downloadBytes(
-                        result,
-                        outputPdfName(entries[0]?.name ?? 'document.pdf', 'merged'),
-                      )
-                    }
-                  >
-                    Save a copy
-                  </button>
-                </>
-              )}
             </div>
           </div>
         </section>

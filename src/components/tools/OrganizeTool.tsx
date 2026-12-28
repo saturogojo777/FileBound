@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { extractPages, formatFileSize, loadPdf, organizePdf, outputPdfName } from '../../lib';
+import { extractPages, loadPdf, organizePdf, outputPdfName } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
 import { downloadBytes, makePdfEntry, unlockEntry } from '../../ui/files';
 import { renderPageThumbnail } from '../../ui/render';
@@ -9,9 +9,9 @@ import {
   ErrorBox,
   Eyebrow,
   Notice,
+  ProcessingProgressPage,
+  ResultSummaryPage,
   SizeNotice,
-  Spinner,
-  btnGhost,
   btnPrimary,
   btnSmall,
   hintClass,
@@ -240,7 +240,7 @@ export default function OrganizeTool() {
         picked,
         entry.password ? { password: entry.password } : {},
       );
-      downloadBytes(out, outputPdfName(entry.name, 'extracted'));
+      downloadBytes(out, outputPdfName(entry.name, 'extracted'), 'application/pdf', 'organize');
     } catch (err) {
       setError(err);
     } finally {
@@ -252,6 +252,41 @@ export default function OrganizeTool() {
 
   return (
     <div className="space-y-6">
+      {busy && (
+        <ProcessingProgressPage
+          fileName={entry?.name}
+          stages={['Reading', 'Applying changes', 'Finishing']}
+          stageIndex={1}
+          subStage="Building your rearranged PDF…"
+          totalBytes={entry?.size}
+        />
+      )}
+
+      {result && resultUrl && entry && (
+        <ResultSummaryPage
+          heading="Changes applied"
+          detail={`${kept.length} ${kept.length === 1 ? 'page' : 'pages'} in the new file`}
+          beforeBytes={entry.size}
+          afterBytes={result.byteLength}
+          pageCount={kept.length}
+          caveat="Bookmarks and form fields aren't carried over when pages are copied into a new file."
+          openHref={resultUrl}
+          openName={outputPdfName(entry.name, 'reordered')}
+          openLabel="Download rearranged PDF"
+          primaryAction={{
+            label: 'Save a copy',
+            onClick: () =>
+              downloadBytes(
+                result,
+                outputPdfName(entry.name, 'reordered'),
+                'application/pdf',
+                'organize',
+              ),
+          }}
+          onClose={() => setResult(null)}
+        />
+      )}
+
       <DropArea
         accept=".pdf,application/pdf"
         onFiles={(f) => void onFiles(f)}
@@ -447,26 +482,8 @@ export default function OrganizeTool() {
                     disabled={!canApply}
                     onClick={() => void apply()}
                   >
-                    {busy ? <Spinner label="Applying…" /> : 'Apply changes'}
+                    Apply changes
                   </button>
-                  {result && resultUrl && (
-                    <a
-                      className={btnPrimary}
-                      href={resultUrl}
-                      download={outputPdfName(entry.name, 'reordered')}
-                    >
-                      ↓ Download ({formatFileSize(result.byteLength)})
-                    </a>
-                  )}
-                  {result && (
-                    <button
-                      type="button"
-                      className={btnGhost}
-                      onClick={() => downloadBytes(result, outputPdfName(entry.name, 'reordered'))}
-                    >
-                      Save a copy
-                    </button>
-                  )}
                 </div>
                 {hasChanges && !result && (
                   <p className={hintClass}>
