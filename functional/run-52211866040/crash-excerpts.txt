@@ -1,0 +1,24 @@
+12-28 02:50:33.501  2557  2557 E AndroidRuntime: FATAL EXCEPTION: main
+12-28 02:50:33.501  2557  2557 E AndroidRuntime: PID: 2557
+12-28 02:50:33.501  2557  2557 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-28 02:50:33.501  2557  2557 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
+--
+12-28 02:50:57.798  2713  2713 E AndroidRuntime: FATAL EXCEPTION: main
+12-28 02:50:57.798  2713  2713 E AndroidRuntime: PID: 2713
+12-28 02:50:57.798  2713  2713 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-28 02:50:57.798  2713  2713 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
+--
+12-28 02:51:17.100  2831  2831 E AndroidRuntime: FATAL EXCEPTION: main
+12-28 02:51:17.100  2831  2831 E AndroidRuntime: PID: 2831
+12-28 02:51:17.100  2831  2831 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-28 02:51:17.100  2831  2831 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
+--
+12-28 02:51:26.293  2900  2900 E AndroidRuntime: FATAL EXCEPTION: main
+12-28 02:51:26.293  2900  2900 E AndroidRuntime: PID: 2900
+12-28 02:51:26.293  2900  2900 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-28 02:51:26.293  2900  2900 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
+--
+12-28 02:51:42.065  2997  2997 E AndroidRuntime: FATAL EXCEPTION: main
+12-28 02:51:42.065  2997  2997 E AndroidRuntime: PID: 2997
+12-28 02:51:42.065  2997  2997 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-28 02:51:42.065  2997  2997 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
