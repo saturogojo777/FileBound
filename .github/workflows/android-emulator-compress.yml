@@ -601,7 +601,6 @@ jobs:
             sleep 6
             shot shot-07-after-open.png
             dump_ui "$EV/ui-after-open.xml"
-            adb shell input keyevent 4 >/dev/null 2>&1 || true
             SAVED_OK=0
             if [ "${TOOL:-merge}" = "merge" ]; then
               # MergeTool saves via blob-anchor download, which this
@@ -651,6 +650,10 @@ jobs:
                   sleep 5
                 done
               fi
+            fi
+            if [ "${TOOL:-merge}" != "merge" ]; then
+              # Compress OPEN raises the system share sheet; BACK dismisses it.
+              adb shell input keyevent 4 >/dev/null 2>&1 || true
             fi
             if [ "$SAVED_OK" != "1" ]; then
             for i in $(seq 1 12); do
