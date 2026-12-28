@@ -33,6 +33,21 @@ on:
         required: true
         type: number
         default: 150
+      tool:
+        description: 'Tool under test'
+        required: true
+        type: choice
+        default: merge
+        options: [merge, compress]
+  # TEMPORARY pilot bootstrap (removed immediately after the pilot run):
+  # GitHub's dispatch API only finds workflows that exist on the default
+  # branch, so this branch+path-gated push trigger lets the pilot run
+  # from this branch. It fires only when this workflow file itself is
+  # pushed here — no standing CI cost — and the final workflow returns
+  # to workflow_dispatch only.
+  push:
+    branches: [arena/8b3dda08-filebound]
+    paths: ['.github/workflows/android-emulator-compress.yml']
 
 permissions:
   contents: write
@@ -301,10 +316,12 @@ jobs:
           PY
           CDP_URL=""
           cdp_setup() {
+            [ -n "$CDP_URL" ] && return 0
             local sock
             sock=$(adb shell cat /proc/net/unix 2>/dev/null | grep -o 'webview_devtools_remote_[0-9]*' | head -1 | tr -d '\r')
             echo "$sock" > "$EV/cdp-socket.txt" 2>/dev/null || true
             [ -n "$sock" ] || return 1
+            adb forward --remove tcp:9222 >/dev/null 2>&1 || true
             adb forward tcp:9222 "localabstract:$sock" >/dev/null 2>&1 || return 1
             CDP_URL=$(timeout 20 python3 cdp.py probe 2>/dev/null) || return 1
             [ -n "$CDP_URL" ]
@@ -377,7 +394,11 @@ jobs:
             sample)  FIX_SRC="tests/fixtures/sample.pdf"; FIX_NAME="filebound-sample.pdf" ;;
             *)       FIX_SRC="tests/fixtures/photo-sample.pdf"; FIX_NAME="filebound-photo-sample.pdf" ;;
           esac
-          record "config | INFO | fixture=$FIX_NAME mode=${COMPRESS_MODE:-target} target_kb=${TARGET_KB:-150}"
+          record "config | INFO | tool=${TOOL:-merge} fixture=$FIX_NAME mode=${COMPRESS_MODE:-target} target_kb=${TARGET_KB:-150}"
+          case "${TOOL:-merge}" in
+            compress) CARD_TEXT="Compress PDF"; INTAKE_TEXT="Tap to select PDF"; RUN_TEXT="Compress"; DONE_TEXT="Compression complete"; FAIL_TEXT="Compression failed"; SAVE_TEXT="Open" ;;
+            *) CARD_TEXT="Merge PDF"; INTAKE_TEXT="Tap to select PDFs"; RUN_TEXT="Merge PDFs"; DONE_TEXT="Download merged PDF"; FAIL_TEXT="Merging failed"; SAVE_TEXT="Save a copy" ;;
+          esac
           FIX_SHA=$(sha256sum "$FIX_SRC" | cut -d' ' -f1)
           adb push "$FIX_SRC" "/sdcard/Download/$FIX_NAME" >/dev/null 2>&1
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$FIX_NAME" >/dev/null 2>&1
@@ -385,11 +406,22 @@ jobs:
           DEV_SHA=$(adb shell sha256sum "/sdcard/Download/$FIX_NAME" 2>/dev/null | cut -d' ' -f1 | tr -d '\r')
           record "fixture-push | $([ "$DEV_SHA" = "$FIX_SHA" ] && echo PASS || echo FAIL) | $FIX_NAME sha256 on device=$DEV_SHA (repo=$FIX_SHA)"
 
-          # ---------- navigate to Compress ----------
+          SECONDARY_SRC=""; SECONDARY_NAME=""
+          if [ "${TOOL:-merge}" = "merge" ]; then
+            SECONDARY_SRC="tests/fixtures/sample.pdf"; SECONDARY_NAME="filebound-sample.pdf"
+            adb push "$SECONDARY_SRC" "/sdcard/Download/$SECONDARY_NAME" >/dev/null 2>&1
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$SECONDARY_NAME" >/dev/null 2>&1
+            sleep 3
+            SEC_SHA=$(adb shell sha256sum "/sdcard/Download/$SECONDARY_NAME" 2>/dev/null | cut -d' ' -f1 | tr -d '\r')
+            REPO_SEC_SHA=$(sha256sum "$SECONDARY_SRC" | cut -d' ' -f1)
+            record "merge-fixture-push | $([ "$SEC_SHA" = "$REPO_SEC_SHA" ] && echo PASS || echo FAIL) | $SECONDARY_NAME sha256 on device=$SEC_SHA (repo=$REPO_SEC_SHA)"
+          fi
+
+          # ---------- navigate to tool ----------
           TAP_OK=0
           for try in 1 2 3; do
             dump_ui /tmp/ui-nav.xml
-            if tap_text contains /tmp/ui-nav.xml "Compress PDF"; then TAP_OK=1; break; fi
+            if tap_text contains /tmp/ui-nav.xml "$CARD_TEXT"; then TAP_OK=1; break; fi
             sleep 3
           done
           sleep 4
@@ -400,51 +432,66 @@ jobs:
           NAV_OK=0
           for try in $(seq 1 8); do
             dump_ui "$EV/ui-compress-tool.xml" || true
-            if grep -q "Tap to select PDF" "$EV/ui-compress-tool.xml" 2>/dev/null; then NAV_OK=1; break; fi
+            if grep -q "$INTAKE_TEXT" "$EV/ui-compress-tool.xml" 2>/dev/null; then NAV_OK=1; break; fi
             if [ "$TAP_OK" = "1" ] && [ -s "$EV/ui-compress-tool.xml" ] && ! grep -q "Your PDF tools" "$EV/ui-compress-tool.xml" 2>/dev/null; then NAV_OK=1; break; fi
             sleep 4
           done
           shot shot-02-compress-tool.png
           if [ "$TAP_OK" = "1" ] && [ "$NAV_OK" = "1" ]; then
-            record "navigate-compress | PASS | Compress tool open, intake reached (UI dump)"
+            record "navigate-compress | PASS | tool open ($CARD_TEXT), intake reached (UI dump)"
           else
-            record "navigate-compress | BLOCKED | Compress intake not reached (see shot-02-compress-tool.png)"
+            record "navigate-compress | BLOCKED | $CARD_TEXT intake not reached (see shot-02-compress-tool.png)"
           fi
 
           # ---------- file picker ----------
           # ---------- file picker ----------
-          # Each round: if the picker is not open yet, (re)tap the intake
-          # dropzone — via the accessibility tree when available, else
-          # fixed coordinates for this 1080x2280 pilot emulator (center
-          # of the "Tap to select PDF" dropzone, run 52128023074 shot-02).
-          # If the picker is open, look for the fixture, else work
-          # through Downloads/Recent/roots/swipe strategies.
+          # pick_file <device-filename> <dump-tag>: tap the intake until
+          # the system picker opens, then tap the named file. Intake
+          # taps: uiautomator tree -> CDP DOM click -> fixed coordinates
+          # (1080x2280 pilot emulator dropzone center, run 52128023074).
+          # Picker-open rounds walk Downloads/Recent/roots/swipe.
+          cdp_setup || true
+          pick_file() {
+            local want="$1" tag="$2" s
+            for s in 1 2 3 4 5 6 7 8; do
+              dump_ui "$EV/ui-picker-$tag-s$s.xml" || true
+              if tap_text exact "$EV/ui-picker-$tag-s$s.xml" "$want" || tap_text contains "$EV/ui-picker-$tag-s$s.xml" "$want"; then
+                sleep 6
+                return 0
+              fi
+              if grep -q 'package="com.android.documentsui"' "$EV/ui-picker-$tag-s$s.xml" 2>/dev/null; then
+                case $s in
+                  1) tap_text contains "$EV/ui-picker-$tag-s$s.xml" "Downloads" || true ;;
+                  2) tap_text contains "$EV/ui-picker-$tag-s$s.xml" "Recent" || true ;;
+                  3) tap_text cd "$EV/ui-picker-$tag-s$s.xml" "Show roots" || tap_text contains "$EV/ui-picker-$tag-s$s.xml" "Browse" || true ;;
+                  4) tap_text contains "$EV/ui-picker-$tag-s$s.xml" "Downloads" || true ;;
+                  5) adb shell input swipe 500 1300 500 500 300 >/dev/null 2>&1 || true ;;
+                  6) tap_text contains "$EV/ui-picker-$tag-s$s.xml" "Downloads" || true ;;
+                  7) adb shell input swipe 500 1300 500 500 300 >/dev/null 2>&1 || true ;;
+                esac
+              else
+                if ! tap_text contains "$EV/ui-picker-$tag-s$s.xml" "$INTAKE_TEXT"; then
+                  if [ -n "$CDP_URL" ] && cdp_eval "(()=>{const els=[...document.querySelectorAll('button,label,div')]; const el=els.find(x=>x.textContent.trim().startsWith('$INTAKE_TEXT')); if(!el) return 'notfound'; el.click(); return 'clicked';})()" | grep -q clicked; then
+                    :
+                  else
+                    adb shell input tap 540 1030 >/dev/null 2>&1 || true
+                  fi
+                fi
+              fi
+              sleep 4
+            done
+            return 1
+          }
           PICK_OK=0
-          for s in 1 2 3 4 5 6 7 8; do
-            dump_ui "$EV/ui-picker-s$s.xml" || true
-            if tap_text exact "$EV/ui-picker-s$s.xml" "$FIX_NAME" || tap_text contains "$EV/ui-picker-s$s.xml" "$FIX_NAME"; then
-              sleep 6
-              PICK_OK=1
-              break
-            fi
-            if grep -q 'package="com.android.documentsui"' "$EV/ui-picker-s$s.xml" 2>/dev/null; then
-              case $s in
-                1) tap_text contains "$EV/ui-picker-s$s.xml" "Downloads" || true ;;
-                2) tap_text contains "$EV/ui-picker-s$s.xml" "Recent" || true ;;
-                3) tap_text cd "$EV/ui-picker-s$s.xml" "Show roots" || tap_text contains "$EV/ui-picker-s$s.xml" "Browse" || true ;;
-                4) tap_text contains "$EV/ui-picker-s$s.xml" "Downloads" || true ;;
-                5) adb shell input swipe 500 1300 500 500 300 >/dev/null 2>&1 || true ;;
-                6) tap_text contains "$EV/ui-picker-s$s.xml" "Downloads" || true ;;
-                7) adb shell input swipe 500 1300 500 500 300 >/dev/null 2>&1 || true ;;
-              esac
-            else
-              tap_text contains "$EV/ui-picker-s$s.xml" "Tap to select PDF" || adb shell input tap 540 1030 >/dev/null 2>&1 || true
-            fi
-            sleep 4
-          done
+          if pick_file "$FIX_NAME" p; then PICK_OK=1; fi
+          SECOND_OK=1
+          if [ "${TOOL:-merge}" = "merge" ]; then
+            sleep 3
+            if ! pick_file "$SECONDARY_NAME" s; then SECOND_OK=0; fi
+          fi
           shot shot-03-picker-or-after-pick.png
           dump_ui "$EV/ui-after-pick.xml"
-          if [ "$PICK_OK" = "1" ] && top_pkg | grep -q "com.filebound.app" && { grep -q "$FIX_NAME" "$EV/ui-after-pick.xml" 2>/dev/null || { [ -s "$EV/ui-after-pick.xml" ] && ! grep -q 'package="com.android.documentsui"' "$EV/ui-after-pick.xml" 2>/dev/null; }; }; then
+          if [ "$PICK_OK" = "1" ] && [ "$SECOND_OK" = "1" ] && top_pkg | grep -q "com.filebound.app" && { grep -q "$FIX_NAME" "$EV/ui-after-pick.xml" 2>/dev/null || { [ -s "$EV/ui-after-pick.xml" ] && ! grep -q 'package="com.android.documentsui"' "$EV/ui-after-pick.xml" 2>/dev/null; }; }; then
             record "picker-import | PASS | $FIX_NAME picked via system picker and loaded in app"
           else
             record "picker-import | BLOCKED | fixture not confirmed loaded in app (see shot-03 + ui-picker-s*.xml)"
@@ -452,7 +499,8 @@ jobs:
 
           # ---------- compress ----------
           COMP_RESULT="NOT TESTED"
-          if [ "$PICK_OK" = "1" ]; then
+          if [ "$PICK_OK" = "1" ] && [ "$SECOND_OK" = "1" ]; then
+            if [ "${TOOL:-merge}" != "merge" ]; then
             # Deterministic compress configuration via CDP (intake dumps
             # are truncated; see CDP helper note). Modes: preset (Screen)
             # or target (walk the ladder until output <= TARGET_KB KB).
@@ -469,10 +517,11 @@ jobs:
                 sleep 1
               fi
             fi
+            fi
             shot shot-04-config.png
             dump_ui /tmp/ui-pre.xml || true
             COMP_TAPPED=0
-            if tap_text contains /tmp/ui-pre.xml "Compress"; then COMP_TAPPED=1; fi
+            if tap_text contains /tmp/ui-pre.xml "$RUN_TEXT"; then COMP_TAPPED=1; fi
             if [ "$COMP_TAPPED" != "1" ]; then
               # Intake WebView dumps are truncated (10-node trees), so
               # tap_text rarely sees this screen's buttons. Fallback
@@ -485,14 +534,14 @@ jobs:
                 record "cdp | INFO | no DevTools socket/page target; coordinate fallback"
               fi
               if [ -n "$CDP_URL" ]; then
-                if cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='Compress'); if(!b) return 'notfound'; b.scrollIntoView({block:'center'}); b.click(); return 'clicked';})()" | grep -q clicked; then COMP_TAPPED=1; fi
+                if cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='$RUN_TEXT'); if(!b) return 'notfound'; b.scrollIntoView({block:'center'}); b.click(); return 'clicked';})()" | grep -q clicked; then COMP_TAPPED=1; fi
               fi
             fi
             if [ "$COMP_TAPPED" != "1" ]; then
               adb shell input swipe 540 1700 540 800 300 >/dev/null 2>&1 || true
               sleep 2
               dump_ui /tmp/ui-pre2.xml || true
-              if tap_text contains /tmp/ui-pre2.xml "Compress"; then COMP_TAPPED=1; fi
+              if tap_text contains /tmp/ui-pre2.xml "$RUN_TEXT"; then COMP_TAPPED=1; fi
             fi
             if [ "$COMP_TAPPED" != "1" ]; then
               adb shell input tap 540 1980 >/dev/null 2>&1 || true
@@ -500,7 +549,7 @@ jobs:
             fi
             if [ "$COMP_TAPPED" = "1" ]; then
               T_START=$(now)
-              record "compress-start | PASS | tapped Compress at $(date -u +%FT%TZ)"
+              record "compress-start | PASS | tapped $RUN_TEXT at $(date -u +%FT%TZ)"
               WORK_SHOT=0
               COMP_RESULT="BLOCKED"
               DEADLINE=$(( T_START + 420 ))
@@ -508,22 +557,22 @@ jobs:
                 if [ -n "$CDP_URL" ]; then
                   TXT=$(cdp_eval "document.body.innerText")
                   case "$TXT" in
-                    *"Compression complete"*) COMP_RESULT="PASS"; dump_ui "$EV/ui-complete.xml" || true; break ;;
-                    *"Compression failed"*) COMP_RESULT="FAIL"; dump_ui "$EV/ui-complete.xml" || true; break ;;
+                    *"$DONE_TEXT"*) COMP_RESULT="PASS"; dump_ui "$EV/ui-complete.xml" || true; break ;;
+                    *"$FAIL_TEXT"*) COMP_RESULT="FAIL"; dump_ui "$EV/ui-complete.xml" || true; break ;;
                   esac
                 fi
                 dump_ui /tmp/ui-poll.xml || true
-                if grep -q "Compression complete" /tmp/ui-poll.xml 2>/dev/null; then
+                if grep -q "$DONE_TEXT" /tmp/ui-poll.xml 2>/dev/null; then
                   COMP_RESULT="PASS"
                   cp /tmp/ui-poll.xml "$EV/ui-complete.xml"
                   break
                 fi
-                if grep -q "Compression failed" /tmp/ui-poll.xml 2>/dev/null; then
+                if grep -q "$FAIL_TEXT" /tmp/ui-poll.xml 2>/dev/null; then
                   COMP_RESULT="FAIL"
                   cp /tmp/ui-poll.xml "$EV/ui-complete.xml"
                   break
                 fi
-                if [ "$WORK_SHOT" = "0" ] && grep -q "Working" /tmp/ui-poll.xml 2>/dev/null; then
+                if [ "$WORK_SHOT" = "0" ] && grep -qE "Working|Merging" /tmp/ui-poll.xml 2>/dev/null; then
                   shot shot-05-working.png
                   WORK_SHOT=1
                 fi
@@ -532,7 +581,7 @@ jobs:
               record "compress | $COMP_RESULT | elapsed=$(( $(now) - T_START ))s (Ghostscript worker in WebView)"
               shot shot-06-complete.png
             else
-              record "compress | BLOCKED | Compress button not found after import (see ui-after-pick.xml)"
+              record "compress | BLOCKED | $RUN_TEXT button not found after import (see ui-after-pick.xml)"
             fi
           else
             record "compress | NOT TESTED | skipped: picker import not confirmed"
@@ -542,10 +591,10 @@ jobs:
           OUT_NAME=""
           if [ "$COMP_RESULT" = "PASS" ]; then
             dump_ui /tmp/ui-done.xml || true
-            if ! tap_text exact /tmp/ui-done.xml "Open"; then
+            if ! tap_text exact /tmp/ui-done.xml "$SAVE_TEXT"; then
               [ -z "$CDP_URL" ] && cdp_setup || true
               if [ -n "$CDP_URL" ]; then
-                cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='Open'); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
+                cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim().startsWith('$SAVE_TEXT')); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
               fi
             fi
             sleep 6
@@ -553,6 +602,17 @@ jobs:
             dump_ui "$EV/ui-after-open.xml"
             adb shell input keyevent 4 >/dev/null 2>&1 || true
             SAVED_OK=0
+            if [ "${TOOL:-merge}" = "merge" ]; then
+              # Merge saves via anchor download (no "Saved to" note):
+              # discover the produced file in the save locations.
+              for i in $(seq 1 12); do
+                OUT_NAME=$(adb shell "ls -1 /sdcard/Documents/FileBound /sdcard/Android/data/com.filebound.app/files/FileBound /sdcard/Download 2>/dev/null | grep -E -- '-merged[.]pdf$' | head -1" | tr -d '\r')
+                [ -n "$OUT_NAME" ] && { SAVED_OK=1; break; }
+                [ "$i" = "4" ] && adb shell input keyevent 4 >/dev/null 2>&1
+                sleep 5
+              done
+            fi
+            if [ "$SAVED_OK" != "1" ]; then
             for i in $(seq 1 12); do
               if [ -n "$CDP_URL" ] && cdp_eval "document.body.innerText" > /tmp/ui-saved.txt 2>/dev/null && grep -q "Saved to" /tmp/ui-saved.txt 2>/dev/null; then
                 SAVED_OK=1
@@ -568,7 +628,9 @@ jobs:
               [ "$i" = "4" ] && adb shell input keyevent 4 >/dev/null 2>&1
               sleep 5
             done
+            fi
             if [ "$SAVED_OK" = "1" ]; then
+              if [ -z "$OUT_NAME" ]; then
               OUT_NAME=$(python3 -c "
           import re,sys,os
           _f='/tmp/ui-saved.xml' if os.path.exists('/tmp/ui-saved.xml') and 'Saved to' in open('/tmp/ui-saved.xml',encoding='utf-8',errors='ignore').read() else '/tmp/ui-saved.txt'
@@ -576,19 +638,20 @@ jobs:
           m=re.search(r'Saved (?:to Documents/FileBound|in app storage \([^)]*\)) as ([^\"<\n]+)', x)
           print(m.group(1).strip() if m else '')
           ")
+              fi
               record "save-open | PASS | app reported saved as '$OUT_NAME'"
             else
-              record "save-open | FAIL | no 'Saved to' confirmation after Open + share-sheet dismiss (see shot-07-after-open.png)"
+              record "save-open | FAIL | no save confirmation after $SAVE_TEXT + share-sheet dismiss (see shot-07-after-open.png)"
             fi
             shot shot-08-after-save.png
           else
-            record "save-open | NOT TESTED | skipped: compression did not complete"
+            record "save-open | NOT TESTED | skipped: tool run did not complete"
           fi
 
           # ---------- retrieve + validate output ----------
           if [ -n "$OUT_NAME" ]; then
             PULLED=""
-            for d in "/sdcard/Documents/FileBound" "/sdcard/Android/data/com.filebound.app/files/FileBound"; do
+            for d in "/sdcard/Documents/FileBound" "/sdcard/Android/data/com.filebound.app/files/FileBound" "/sdcard/Download"; do
               if adb pull "$d/$OUT_NAME" "pilot-out/$OUT_NAME" >/dev/null 2>&1; then PULLED="pilot-out/$OUT_NAME"; break; fi
             done
             if [ -z "$PULLED" ]; then
@@ -605,7 +668,11 @@ jobs:
             console.log(JSON.stringify({ file: p, pages: doc.getPageCount(), encrypted: Boolean(doc.isEncrypted), bytes: fs.statSync(p).size }));
           }
           JS
-              node validate.mjs "$FIX_SRC" "$PULLED" > "$EV/pdf-validation.json" 2>&1 || echo '{"error":"validation script failed"}' > "$EV/pdf-validation.json"
+              if [ "${TOOL:-merge}" = "merge" ]; then
+                node validate.mjs "$FIX_SRC" "$SECONDARY_SRC" "$PULLED" > "$EV/pdf-validation.json" 2>&1 || echo '{"error":"validation script failed"}' > "$EV/pdf-validation.json"
+              else
+                node validate.mjs "$FIX_SRC" "$PULLED" > "$EV/pdf-validation.json" 2>&1 || echo '{"error":"validation script failed"}' > "$EV/pdf-validation.json"
+              fi
               OUT_SHA=$(sha256sum "$PULLED" | cut -d' ' -f1)
               record "output-retrieve | PASS | pulled $OUT_NAME ($(stat -c%s "$PULLED") bytes, sha256=$OUT_SHA, identical_to_fixture=$([ "$OUT_SHA" = "$FIX_SHA" ] && echo yes || echo no)); validation: $(cat "$EV/pdf-validation.json")"
             fi
@@ -613,8 +680,25 @@ jobs:
             record "output-retrieve | NOT TESTED | skipped: no saved output name"
           fi
 
-          # ---------- shrink verdict ----------
-          if [ -n "$OUT_NAME" ] && [ -f "$EV/output.pdf" ]; then
+          # ---------- size / count verdict ----------
+          if [ "${TOOL:-merge}" = "merge" ]; then
+            if [ -f "$EV/output.pdf" ]; then
+              record "merge-count | $(python3 -c "
+          import json
+          try:
+              lines=[json.loads(l) for l in open('$EV/pdf-validation.json') if l.strip().startswith('{')]
+              if len(lines)>=3:
+                  ok=lines[0]['pages']+lines[1]['pages']==lines[2]['pages']
+                  print(('PASS' if ok else 'FAIL')+' | in=%d+%d out=%d pages'%(lines[0]['pages'],lines[1]['pages'],lines[2]['pages']))
+              else:
+                  print('BLOCKED | validation lines<3')
+          except Exception as e:
+              print('BLOCKED | '+str(e)[:80])
+          ")"
+            else
+              record "merge-count | NOT TESTED | skipped: no retrieved output"
+            fi
+          elif [ -n "$OUT_NAME" ] && [ -f "$EV/output.pdf" ]; then
             IN_BYTES=$(stat -c%s "$FIX_SRC")
             OUT_BYTES=$(stat -c%s "$EV/output.pdf")
             if [ "$OUT_BYTES" -lt "$IN_BYTES" ]; then
@@ -658,6 +742,7 @@ jobs:
           FIXTURE_KEY: ${{ inputs.fixture }}
           COMPRESS_MODE: ${{ inputs.mode }}
           TARGET_KB: ${{ inputs.target_kb }}
+          TOOL: ${{ inputs.tool }}
 
       - name: Upload evidence artifact (7-day retention)
         if: ${{ always() }}
