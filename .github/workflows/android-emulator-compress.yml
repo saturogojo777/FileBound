@@ -37,17 +37,8 @@ on:
         description: 'Tool under test'
         required: true
         type: choice
-        default: split
+        default: merge
         options: [merge, compress, split]
-  # TEMPORARY pilot bootstrap (removed immediately after the pilot run):
-  # GitHub's dispatch API only finds workflows that exist on the default
-  # branch, so this branch+path-gated push trigger lets the pilot run
-  # from this branch. It fires only when this workflow file itself is
-  # pushed here — no standing CI cost — and the final workflow returns
-  # to workflow_dispatch only.
-  push:
-    branches: [arena/8b3dda08-filebound]
-    paths: ['.github/workflows/android-emulator-compress.yml']
 
 permissions:
   contents: write
@@ -395,8 +386,8 @@ jobs:
             sample)  FIX_SRC="tests/fixtures/sample.pdf"; FIX_NAME="filebound-sample.pdf" ;;
             *)       FIX_SRC="tests/fixtures/photo-sample.pdf"; FIX_NAME="filebound-photo-sample.pdf" ;;
           esac
-          record "config | INFO | tool=${TOOL:-split} fixture=$FIX_NAME mode=${COMPRESS_MODE:-target} target_kb=${TARGET_KB:-150}"
-          case "${TOOL:-split}" in
+          record "config | INFO | tool=${TOOL:-merge} fixture=$FIX_NAME mode=${COMPRESS_MODE:-target} target_kb=${TARGET_KB:-150}"
+          case "${TOOL:-merge}" in
             compress) CARD_TEXT="Compress PDF"; INTAKE_TEXT="Tap to select PDF"; RUN_TEXT="Compress"; DONE_TEXT="Compression complete"; FAIL_TEXT="Compression failed"; SAVE_TEXT="Open" ;;
             split) CARD_TEXT="Split PDF"; INTAKE_TEXT="Tap to select PDF"; RUN_TEXT="Split PDF"; DONE_TEXT="Download all as ZIP"; FAIL_TEXT="Splitting failed"; SAVE_TEXT="↓ Download all as ZIP" ;;
             *) CARD_TEXT="Merge PDF"; INTAKE_TEXT="Tap to select PDFs"; RUN_TEXT="Merge PDFs"; DONE_TEXT="Download merged PDF"; FAIL_TEXT="Merging failed"; SAVE_TEXT="Save a copy" ;;
@@ -409,7 +400,7 @@ jobs:
           record "fixture-push | $([ "$DEV_SHA" = "$FIX_SHA" ] && echo PASS || echo FAIL) | $FIX_NAME sha256 on device=$DEV_SHA (repo=$FIX_SHA)"
 
           SECONDARY_SRC=""; SECONDARY_NAME=""
-          if [ "${TOOL:-split}" = "merge" ]; then
+          if [ "${TOOL:-merge}" = "merge" ]; then
             SECONDARY_SRC="tests/fixtures/sample.pdf"; SECONDARY_NAME="filebound-sample.pdf"
             adb push "$SECONDARY_SRC" "/sdcard/Download/$SECONDARY_NAME" >/dev/null 2>&1
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$SECONDARY_NAME" >/dev/null 2>&1
@@ -487,7 +478,7 @@ jobs:
           PICK_OK=0
           if pick_file "$FIX_NAME" p; then PICK_OK=1; fi
           SECOND_OK=1
-          if [ "${TOOL:-split}" = "merge" ]; then
+          if [ "${TOOL:-merge}" = "merge" ]; then
             sleep 3
             if ! pick_file "$SECONDARY_NAME" s; then SECOND_OK=0; fi
           fi
@@ -521,7 +512,7 @@ jobs:
             fi
             fi
             shot shot-04-config.png
-            if [ "${TOOL:-split}" = "split" ]; then
+            if [ "${TOOL:-merge}" = "split" ]; then
               cdp_setup || true
               if [ -n "$CDP_URL" ]; then
                 cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='Every page as its own file'); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
@@ -599,7 +590,7 @@ jobs:
           # ---------- save via Open (+ share sheet dismiss) ----------
           OUT_NAME=""
           if [ "$COMP_RESULT" = "PASS" ]; then
-            if [ "${TOOL:-split}" = "split" ]; then
+            if [ "${TOOL:-merge}" = "split" ]; then
               [ -z "$CDP_URL" ] && cdp_setup || true
               if [ -n "$CDP_URL" ]; then
                 cdp_eval "(()=>{window.__cap=null; const oc=URL.createObjectURL.bind(URL); URL.createObjectURL=(o)=>{const u=oc(o); window.__cap={url:u,size:o.size,type:o.type}; return u;}; URL.revokeObjectURL=(u)=>{}; return 'hooked';})()" >/dev/null 2>&1 || true
@@ -616,7 +607,7 @@ jobs:
             shot shot-07-after-open.png
             dump_ui "$EV/ui-after-open.xml"
             SAVED_OK=0
-            if [ "${TOOL:-split}" = "merge" ] || [ "${TOOL:-split}" = "split" ]; then
+            if [ "${TOOL:-merge}" = "merge" ] || [ "${TOOL:-merge}" = "split" ]; then
               # Merge/Split save via blob downloads, which this
               # WebView silently drops (no native download listener;
               # run 52211866040: nothing reached disk). Extract the
@@ -631,7 +622,7 @@ jobs:
           open('pilot-out/$OUT_NAME','wb').write(raw)
           print(len(raw))
           " > /tmp/merged-size.txt 2>/dev/null && [ -s "pilot-out/$OUT_NAME" ] || { rm -f "pilot-out/$OUT_NAME"; return 1; }
-                if [ "${TOOL:-split}" = "split" ]; then
+                if [ "${TOOL:-merge}" = "split" ]; then
                   head -c2 "pilot-out/$OUT_NAME" | grep -q '^PK' && return 0
                 else
                   head -c4 "pilot-out/$OUT_NAME" | grep -q '%PDF' && return 0
@@ -639,14 +630,14 @@ jobs:
                 rm -f "pilot-out/$OUT_NAME"
                 return 1
               }
-              if [ "${TOOL:-split}" = "split" ]; then
+              if [ "${TOOL:-merge}" = "split" ]; then
                 OUT_NAME="${FIX_NAME%.pdf}-split.zip"
               else
                 OUT_NAME=$(cdp_eval "(()=>{const a=document.querySelector('a[download]'); return a ? a.download : '';})()" | tr -d '\r')
               fi
               mkdir -p pilot-out
               { echo "out_name=$OUT_NAME"; echo "diag=$(cdp_eval "(()=>{const a=document.querySelector('a[download]'); const c=window.__cap?('cap:'+window.__cap.size+'|'+window.__cap.type):'nocap'; return a ? (a.download+'|'+a.href.slice(0,42)+'|len='+a.href.length+'|'+c) : ('noanchor|'+c);})()")"; } > "$EV/cdp-extract-debug.txt" 2>&1 || true
-              if [ "${TOOL:-split}" = "split" ]; then
+              if [ "${TOOL:-merge}" = "split" ]; then
                 URL_EXPR="window.__cap && window.__cap.url"
               else
                 URL_EXPR="(document.querySelector('a[download]')||{}).href"
@@ -669,10 +660,10 @@ jobs:
               fi
               if [ -n "$EXTRACTED" ]; then
                 SAVED_OK=1
-                if [ "${TOOL:-split}" = "split" ]; then cp "pilot-out/$OUT_NAME" "$EV/output.zip"; else cp "pilot-out/$OUT_NAME" "$EV/output.pdf"; fi
+                if [ "${TOOL:-merge}" = "split" ]; then cp "pilot-out/$OUT_NAME" "$EV/output.zip"; else cp "pilot-out/$OUT_NAME" "$EV/output.pdf"; fi
                 record "merge-save-path | INFO | blob-anchor download no-op on native; bytes via CDP method $EXTRACTED ($(cat /tmp/merged-size.txt) bytes)"
               else
-                LS_PAT='-merged[.]pdf$'; [ "${TOOL:-split}" = "split" ] && LS_PAT='-split[.]zip$'
+                LS_PAT='-merged[.]pdf$'; [ "${TOOL:-merge}" = "split" ] && LS_PAT='-split[.]zip$'
                 for i in $(seq 1 6); do
                   OUT_NAME=$(adb shell "ls -1 /sdcard/Documents/FileBound /sdcard/Android/data/com.filebound.app/files/FileBound /sdcard/Download 2>/dev/null | grep -E -- $LS_PAT | head -1" | tr -d '\r')
                   [ -n "$OUT_NAME" ] && { SAVED_OK=1; break; }
@@ -731,7 +722,7 @@ jobs:
               adb shell "ls -lt /sdcard/Documents/FileBound/ /sdcard/Android/data/com.filebound.app/files/FileBound/ 2>/dev/null" > "$EV/device-output-dirs.txt" 2>&1 || true
               record "output-retrieve | BLOCKED | '$OUT_NAME' found in neither Documents/FileBound nor app External (see device-output-dirs.txt)"
             else
-              OUT_EVIDENCE="output.pdf"; [ "${TOOL:-split}" = "split" ] && OUT_EVIDENCE="output.zip"
+              OUT_EVIDENCE="output.pdf"; [ "${TOOL:-merge}" = "split" ] && OUT_EVIDENCE="output.zip"
               cp "$PULLED" "$EV/$OUT_EVIDENCE"
               cat > validate.mjs <<'JS'
           import fs from 'node:fs';
@@ -742,9 +733,9 @@ jobs:
             console.log(JSON.stringify({ file: p, pages: doc.getPageCount(), encrypted: Boolean(doc.isEncrypted), bytes: fs.statSync(p).size }));
           }
           JS
-              if [ "${TOOL:-split}" = "split" ]; then
+              if [ "${TOOL:-merge}" = "split" ]; then
                 node validate.mjs "$FIX_SRC" > "$EV/pdf-validation.json" 2>&1 || echo '{"error":"validation script failed"}' > "$EV/pdf-validation.json"
-              elif [ "${TOOL:-split}" = "merge" ]; then
+              elif [ "${TOOL:-merge}" = "merge" ]; then
                 node validate.mjs "$FIX_SRC" "$SECONDARY_SRC" "$PULLED" > "$EV/pdf-validation.json" 2>&1 || echo '{"error":"validation script failed"}' > "$EV/pdf-validation.json"
               else
                 node validate.mjs "$FIX_SRC" "$PULLED" > "$EV/pdf-validation.json" 2>&1 || echo '{"error":"validation script failed"}' > "$EV/pdf-validation.json"
@@ -757,7 +748,7 @@ jobs:
           fi
 
           # ---------- size / count verdict ----------
-          if [ "${TOOL:-split}" = "split" ]; then
+          if [ "${TOOL:-merge}" = "split" ]; then
             if [ -f "$EV/output.zip" ]; then
               record "split-count | $(python3 -c "
           import zipfile,json,re
@@ -777,7 +768,7 @@ jobs:
             else
               record "split-count | NOT TESTED | skipped: no retrieved output"
             fi
-          elif [ "${TOOL:-split}" = "merge" ]; then
+          elif [ "${TOOL:-merge}" = "merge" ]; then
             if [ -f "$EV/output.pdf" ]; then
               record "merge-count | $(python3 -c "
           import json
