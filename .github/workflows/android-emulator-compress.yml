@@ -2,7 +2,7 @@ name: Android Emulator — Compress Pilot
 
 # Phase A functional pilot (manual only): builds the real FileBound debug
 # APK, installs it on an API 33 emulator, drives the actual app UI with
-# adb/UIAutomator dumps, compresses tests/fixtures/noise-1mb.pdf through
+# adb/UIAutomator dumps, compresses a fixture PDF (photo/noise/scanned/sample) through
 # the system file picker, pulls the generated PDF back and validates it.
 #
 # Evidence: 7-day CI artifacts + an append-only evidence branch
@@ -15,6 +15,35 @@ name: Android Emulator — Compress Pilot
 
 on:
   workflow_dispatch:
+    inputs:
+      fixture:
+        description: 'Fixture key'
+        required: true
+        type: choice
+        default: photo
+        options: [photo, noise, scanned, sample]
+      mode:
+        description: 'Compress mode'
+        required: true
+        type: choice
+        default: target
+        options: [target, preset]
+      target_kb:
+        description: 'Target size in KB (target mode)'
+        required: true
+        type: number
+        default: 150
+  # TEMPORARY pilot bootstrap (removed immediately after the pilot run):
+  # GitHub's dispatch API only finds workflows that exist on the default
+  # branch, so this branch+path-gated push trigger lets the pilot run
+  # from this branch. It fires only when this workflow file itself is
+  # pushed here — no standing CI cost — and the final workflow returns
+  # to workflow_dispatch only.
+  push:
+    branches: [arena/8b3dda08-filebound]
+    paths:
+      - '.github/workflows/android-emulator-compress.yml'
+      - 'tests/fixtures/photo-sample.pdf'
 
 permissions:
   contents: write
@@ -351,8 +380,15 @@ jobs:
           fi
 
           # ---------- fixture push (before picker) ----------
-          FIX_SRC="tests/fixtures/noise-1mb.pdf"
-          FIX_NAME="filebound-noise-1mb.pdf"
+          # Fixture selection: dispatch input on manual runs; push-boot
+          # defaults to photo/target (Phase B shrink proof).
+          case "${FIXTURE_KEY:-photo}" in
+            noise)   FIX_SRC="tests/fixtures/noise-1mb.pdf"; FIX_NAME="filebound-noise-1mb.pdf" ;;
+            scanned) FIX_SRC="tests/fixtures/scanned.pdf"; FIX_NAME="filebound-scanned.pdf" ;;
+            sample)  FIX_SRC="tests/fixtures/sample.pdf"; FIX_NAME="filebound-sample.pdf" ;;
+            *)       FIX_SRC="tests/fixtures/photo-sample.pdf"; FIX_NAME="filebound-photo-sample.pdf" ;;
+          esac
+          record "config | INFO | fixture=$FIX_NAME mode=${COMPRESS_MODE:-target} target_kb=${TARGET_KB:-150}"
           FIX_SHA=$(sha256sum "$FIX_SRC" | cut -d' ' -f1)
           adb push "$FIX_SRC" "/sdcard/Download/$FIX_NAME" >/dev/null 2>&1
           adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$FIX_NAME" >/dev/null 2>&1
@@ -428,13 +464,23 @@ jobs:
           # ---------- compress ----------
           COMP_RESULT="NOT TESTED"
           if [ "$PICK_OK" = "1" ]; then
-            # Deterministic preset: choose Screen (smallest) via CDP when
-            # available; otherwise the app default preset stands.
+            # Deterministic compress configuration via CDP (intake dumps
+            # are truncated; see CDP helper note). Modes: preset (Screen)
+            # or target (walk the ladder until output <= TARGET_KB KB).
             cdp_setup || true
             if [ -n "$CDP_URL" ]; then
-              cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='Screen'); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
-              sleep 1
+              if [ "${COMPRESS_MODE:-target}" = "preset" ]; then
+                cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim().startsWith('Screen')); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
+                sleep 1
+              else
+                cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='Target size'); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
+                sleep 1
+                cdp_eval "(()=>{const s=document.querySelector('select[aria-label=\"Target unit\"]'); if(!s) return 'noselect'; const set=Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value').set; set.call(s,'KB'); s.dispatchEvent(new Event('input',{bubbles:true})); s.dispatchEvent(new Event('change',{bubbles:true})); return 'unit:'+s.value;})()" >/dev/null 2>&1 || true
+                cdp_eval "(()=>{const i=document.getElementById('cmp-target'); if(!i) return 'noinput'; const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set; i.focus(); set.call(i,'${TARGET_KB:-150}'); i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 'target:'+i.value;})()" >/dev/null 2>&1 || true
+                sleep 1
+              fi
             fi
+            shot shot-04-config.png
             dump_ui /tmp/ui-pre.xml || true
             COMP_TAPPED=0
             if tap_text contains /tmp/ui-pre.xml "Compress"; then COMP_TAPPED=1; fi
@@ -494,7 +540,7 @@ jobs:
                 fi
                 sleep 5
               done
-              record "compress | $COMP_RESULT | elapsed=$(( $(now) - T_START ))s (preset, Ghostscript worker in WebView)"
+              record "compress | $COMP_RESULT | elapsed=$(( $(now) - T_START ))s (Ghostscript worker in WebView)"
               shot shot-06-complete.png
             else
               record "compress | BLOCKED | Compress button not found after import (see ui-after-pick.xml)"
@@ -578,6 +624,19 @@ jobs:
             record "output-retrieve | NOT TESTED | skipped: no saved output name"
           fi
 
+          # ---------- shrink verdict ----------
+          if [ -n "$OUT_NAME" ] && [ -f "$EV/output.pdf" ]; then
+            IN_BYTES=$(stat -c%s "$FIX_SRC")
+            OUT_BYTES=$(stat -c%s "$EV/output.pdf")
+            if [ "$OUT_BYTES" -lt "$IN_BYTES" ]; then
+              record "shrink | PASS | $IN_BYTES -> $OUT_BYTES bytes (-$(( (IN_BYTES - OUT_BYTES) * 100 / IN_BYTES ))%)"
+            else
+              record "shrink | FAIL | output not smaller: $IN_BYTES -> $OUT_BYTES bytes"
+            fi
+          else
+            record "shrink | NOT TESTED | skipped: no retrieved output"
+          fi
+
           # ---------- original unchanged ----------
           DEV_SHA2=$(adb shell sha256sum "/sdcard/Download/$FIX_NAME" 2>/dev/null | cut -d' ' -f1 | tr -d '\r')
           if [ "$DEV_SHA2" = "$FIX_SHA" ]; then
@@ -599,7 +658,7 @@ jobs:
             echo ""
             echo "- commit: $(git rev-parse HEAD)"
             echo "- emulator: Android API $API_LEVEL x86_64 (pixel_4, KVM)"
-            echo "- fixture: $FIX_NAME (tests/fixtures/noise-1mb.pdf, sha256 $FIX_SHA)"
+            echo "- fixture: $FIX_NAME ($FIX_SRC, sha256 $FIX_SHA)"
             echo "- output validation: $(cat "$EV/pdf-validation.json" 2>/dev/null || echo none)"
             echo ""
             cat functional-report.txt
@@ -607,6 +666,9 @@ jobs:
           cat "$EV/SUMMARY.md"
         env:
           BUILD_OK: ${{ steps.build.outcome == 'success' && '1' || '0' }}
+          FIXTURE_KEY: ${{ inputs.fixture }}
+          COMPRESS_MODE: ${{ inputs.mode }}
+          TARGET_KB: ${{ inputs.target_kb }}
 
       - name: Upload evidence artifact (7-day retention)
         if: ${{ always() }}
