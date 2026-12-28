@@ -607,24 +607,44 @@ jobs:
               # MergeTool saves via blob-anchor download, which this
               # WebView silently drops (no native download listener;
               # run 52211866040: nothing reached disk). Extract the
-              # result bytes over CDP from the anchor blob URL; fall
-              # back to watching the save folders if a listener ever
-              # appears in the app.
-              OUT_NAME=$(cdp_eval "(()=>{const a=document.querySelector('a[download]'); return a ? a.download : '';})()" | tr -d '\r')
-              if [ -n "$OUT_NAME" ]; then
-                mkdir -p pilot-out
-                if cdp_evala "(()=>{const a=document.querySelector('a[download]'); if(!a) return Promise.resolve(''); return fetch(a.href).then(r=>r.arrayBuffer()).then(buf=>{const b=new Uint8Array(buf); let s=''; for(let i=0;i<b.length;i+=32768){s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));} return btoa(s);});})()" > /tmp/merged.b64 && python3 -c "
+              # result bytes over CDP from the anchor blob URL (three
+              # strategies; diagnostics in cdp-extract-debug.txt);
+              # fall back to watching the save folders if a listener
+              # ever appears in the app.
+              try_decode() {
+                python3 -c "
           import base64,sys
-          raw=base64.b64decode(open('/tmp/merged.b64').read().strip())
+          raw=base64.b64decode(open('$1').read().strip())
           open('pilot-out/$OUT_NAME','wb').write(raw)
           print(len(raw))
-          " > /tmp/merged-size.txt 2>/dev/null && [ -s "pilot-out/$OUT_NAME" ] && head -c4 "pilot-out/$OUT_NAME" | grep -q '%PDF'; then
-                  SAVED_OK=1
-                  cp "pilot-out/$OUT_NAME" "$EV/output.pdf"
-                  record "merge-save-path | INFO | blob-anchor download no-op on native; bytes extracted via CDP blob URL ($(cat /tmp/merged-size.txt) bytes)"
-                fi
+          " > /tmp/merged-size.txt 2>/dev/null && [ -s "pilot-out/$OUT_NAME" ] && head -c4 "pilot-out/$OUT_NAME" | grep -q '%PDF' && return 0
+                rm -f "pilot-out/$OUT_NAME"
+                return 1
+              }
+              OUT_NAME=$(cdp_eval "(()=>{const a=document.querySelector('a[download]'); return a ? a.download : '';})()" | tr -d '\r')
+              mkdir -p pilot-out
+              { echo "out_name=$OUT_NAME"; echo "diag=$(cdp_eval "(()=>{const a=document.querySelector('a[download]'); return a ? (a.download+'|'+a.href.slice(0,42)+'|len='+a.href.length) : 'noanchor';})()")"; } > "$EV/cdp-extract-debug.txt" 2>&1 || true
+              EXTRACTED=""
+              if [ -n "$OUT_NAME" ]; then
+                cdp_evala "(()=>{const a=document.querySelector('a[download]'); if(!a) return Promise.resolve(''); return fetch(a.href).then(r=>r.arrayBuffer()).then(buf=>{const b=new Uint8Array(buf); let s=''; for(let i=0;i<b.length;i+=32768){s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));} return btoa(s);});})()" > /tmp/merged-a.b64 2>/dev/null || true
+                echo "A(fetch+btoa) bytes=$(stat -c%s /tmp/merged-a.b64 2>/dev/null || echo 0) head=$(head -c 120 /tmp/merged-a.b64 2>/dev/null)" >> "$EV/cdp-extract-debug.txt"
+                if try_decode /tmp/merged-a.b64; then EXTRACTED=A; fi
               fi
-              if [ "$SAVED_OK" != "1" ]; then
+              if [ -z "$EXTRACTED" ] && [ -n "$OUT_NAME" ]; then
+                cdp_evala "(()=>{const a=document.querySelector('a[download]'); if(!a) return Promise.resolve(''); return fetch(a.href).then(r=>r.blob()).then(b=>new Promise(res=>{const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]||''); fr.onerror=()=>res(''); fr.readAsDataURL(b);}));})()" > /tmp/merged-b.b64 2>/dev/null || true
+                echo "B(fetch+FileReader) bytes=$(stat -c%s /tmp/merged-b.b64 2>/dev/null || echo 0) head=$(head -c 120 /tmp/merged-b.b64 2>/dev/null)" >> "$EV/cdp-extract-debug.txt"
+                if try_decode /tmp/merged-b.b64; then EXTRACTED=B; fi
+              fi
+              if [ -z "$EXTRACTED" ] && [ -n "$OUT_NAME" ]; then
+                cdp_eval "(()=>{const a=document.querySelector('a[download]'); if(!a) return 'noanchor'; try{const x=new XMLHttpRequest(); x.open('GET',a.href,false); x.responseType='arraybuffer'; x.send(null); const b=new Uint8Array(x.response); let s=''; for(let i=0;i<b.length;i+=32768){s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));} return btoa(s);}catch(e){return 'ERR:'+e.message;}})()" > /tmp/merged-c.b64 2>/dev/null || true
+                echo "C(syncXHR) bytes=$(stat -c%s /tmp/merged-c.b64 2>/dev/null || echo 0) head=$(head -c 120 /tmp/merged-c.b64 2>/dev/null)" >> "$EV/cdp-extract-debug.txt"
+                if try_decode /tmp/merged-c.b64; then EXTRACTED=C; fi
+              fi
+              if [ -n "$EXTRACTED" ]; then
+                SAVED_OK=1
+                cp "pilot-out/$OUT_NAME" "$EV/output.pdf"
+                record "merge-save-path | INFO | blob-anchor download no-op on native; bytes via CDP method $EXTRACTED ($(cat /tmp/merged-size.txt) bytes)"
+              else
                 for i in $(seq 1 6); do
                   OUT_NAME=$(adb shell "ls -1 /sdcard/Documents/FileBound /sdcard/Android/data/com.filebound.app/files/FileBound /sdcard/Download 2>/dev/null | grep -E -- '-merged[.]pdf$' | head -1" | tr -d '\r')
                   [ -n "$OUT_NAME" ] && { SAVED_OK=1; break; }
