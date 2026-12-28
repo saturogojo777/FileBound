@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import type { ReactNode } from 'react';
 import { assessTotalSize, formatFileSize, toFriendlyError } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
@@ -10,7 +11,7 @@ export const panelClass = 'rounded-2xl border border-rule bg-card p-5 sm:p-6';
 export const labelClass = 'mb-1.5 block text-sm font-semibold text-ink';
 export const hintClass = 'mt-1.5 text-xs leading-relaxed text-ink/60';
 export const inputClass =
-  'w-full rounded-lg border border-rule bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-ink/35 focus:border-accent focus:outline-none';
+  'w-full rounded-lg border border-rule bg-paper px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none';
 export const btnPrimary =
   'inline-flex items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-paper transition hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-50';
 export const btnGhost =
@@ -153,12 +154,24 @@ export function DropArea({
       </div>
       <p className="font-display text-lg font-semibold text-ink">{title}</p>
       {hint && <p className="mt-1 text-sm text-ink/60">{hint}</p>}
-      <p className="mt-3 text-xs font-medium text-ink/50">
-        or{' '}
-        <span className="font-semibold text-accent underline underline-offset-2">
-          browse your files
-        </span>{' '}
-        — they never leave this device
+      <p className="mt-3 text-xs font-medium text-muted">
+        {Capacitor.isNativePlatform() ? (
+          <>
+            or{' '}
+            <span className="font-semibold text-accent underline underline-offset-2">
+              choose from this device
+            </span>{' '}
+            — files never leave your phone
+          </>
+        ) : (
+          <>
+            or{' '}
+            <span className="font-semibold text-accent underline underline-offset-2">
+              browse your files
+            </span>{' '}
+            — they never leave this device
+          </>
+        )}
       </p>
       <input
         ref={inputRef}
@@ -205,7 +218,7 @@ export function PasswordInline({
   return (
     <div className="mt-2 flex flex-wrap items-end gap-2">
       <div className="min-w-0 flex-1 basis-48">
-        <label className={`${labelClass} [overflow-wrap:anywhere]`} htmlFor={`pw-${entry.id}`}>
+        <label className={`${labelClass} break-words`} htmlFor={`pw-${entry.id}`}>
           Password to open “{entry.name}”
         </label>
         <input
@@ -246,16 +259,13 @@ export function EntryRow({
 }) {
   return (
     <div className="w-full min-w-0 rounded-xl border border-rule bg-paper px-4 py-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span
-          className="min-w-0 flex-1 text-sm font-medium break-all [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden text-ink"
-          title={entry.name}
-        >
-          {entry.name}
-        </span>
-        <span className="text-xs text-ink/55">{formatFileSize(entry.size)}</span>
+      <span className="block truncate text-sm font-medium text-ink" title={entry.name}>
+        {entry.name}
+      </span>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-xs text-muted">{formatFileSize(entry.size)}</span>
         {entry.pageCount !== null && (
-          <span className="text-xs text-ink/55">
+          <span className="text-xs text-muted">
             {entry.pageCount} {entry.pageCount === 1 ? 'page' : 'pages'}
           </span>
         )}
@@ -268,7 +278,7 @@ export function EntryRow({
           <button
             type="button"
             aria-label={`Remove ${entry.name}`}
-            className="text-xs font-medium text-ink/50 transition hover:text-brick"
+            className="text-xs font-medium text-muted transition hover:text-brick"
             onClick={() => onRemove(entry.id)}
           >
             Remove
@@ -379,10 +389,7 @@ export function ProcessingProgress({
         >
           ↓
         </div>
-        <p
-          className="font-display text-lg font-semibold break-all text-ink [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden"
-          title={fileName}
-        >
+        <p className="font-display text-lg font-semibold truncate text-ink" title={fileName}>
           {fileName}
         </p>
         <p className="mt-1 text-sm text-ink/60">
@@ -411,13 +418,13 @@ export function ProcessingProgress({
       <div className="mt-3 flex items-baseline justify-between text-sm">
         <p className="min-w-0 flex-1 text-ink/75">{stepLabel}</p>
         <p
-          className="ml-3 shrink-0 text-ink/55 tabular-nums"
+          className="ml-3 shrink-0 text-muted tabular-nums"
           aria-label={`Elapsed ${formatElapsed(seconds)}`}
         >
           {formatElapsed(seconds)}
         </p>
       </div>
-      {pct !== null && <p className="mt-1 text-right text-xs text-ink/50 tabular-nums">{pct}%</p>}
+      {pct !== null && <p className="mt-1 text-right text-xs text-muted tabular-nums">{pct}%</p>}
 
       {warning && (
         <div className="mt-4 text-left">

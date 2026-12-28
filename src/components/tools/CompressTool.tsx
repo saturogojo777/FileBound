@@ -760,7 +760,7 @@ export default function CompressTool() {
               const unchanged = r.picked.engine === 'original';
               return (
                 <div key={entry.id} className="rounded-2xl border border-rule bg-card p-4">
-                  <p className="font-medium break-all text-ink [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden">
+                  <p className="truncate font-medium text-ink" title={r.outName}>
                     {r.outName}
                   </p>
                   <p className="mt-1.5 text-sm text-ink/70">

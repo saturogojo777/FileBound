@@ -18,7 +18,9 @@ const NavBar = registerPlugin<NavBarPlugin>('NavBar');
 /** Status + navigation bars follow the app theme (call on theme change). */
 export function applySystemBars(dark: boolean): void {
   if (!Capacitor.isNativePlatform()) return;
-  void StatusBar.setStyle({ style: dark ? Style.Light : Style.Dark }).catch(() => undefined);
+  // Style.Dark = light icons for dark backgrounds; Style.Light = dark
+  // icons for light backgrounds (Capacitor status-bar semantics).
+  void StatusBar.setStyle({ style: dark ? Style.Dark : Style.Light }).catch(() => undefined);
   void StatusBar.setBackgroundColor({ color: dark ? '#14161A' : '#F3F1EC' }).catch(() => undefined);
   void NavBar.setNavigationBar({ color: dark ? '#1E2127' : '#FBFAF6', dark }).catch(
     () => undefined,

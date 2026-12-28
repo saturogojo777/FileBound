@@ -14,4 +14,12 @@
         <item name="android:windowLightNavigationBar">false</item>
     </style>
 
+    <!-- Night launch theme: dark splash background from frame 0 so a
+         dark-mode cold start never flashes the light splash (BUG-01).
+         @drawable/splash resolves to the drawable-night asset here. -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@drawable/splash</item>
+        <item name="android:windowSplashScreenBackground">#14161A</item>
+    </style>
+
 </resources>

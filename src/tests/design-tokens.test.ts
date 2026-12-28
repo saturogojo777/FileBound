@@ -50,6 +50,24 @@ describe('design tokens (paper/desk theme)', () => {
     expect(contrast(token('color-accent'), token('color-card'))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('keeps muted secondary text at WCAG AA on paper and card light surfaces', () => {
+    expect(contrast(token('color-muted'), token('color-paper'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(token('color-muted'), token('color-card'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps muted secondary text at WCAG AA on dark surfaces (BUG-11)', () => {
+    const darkBlock = css.slice(css.indexOf('html.dark {'));
+    const darkToken = (name: string): string => {
+      const match = darkBlock.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`));
+      if (!match) throw new Error(`Dark token --${name} not found`);
+      return match[1].toUpperCase();
+    };
+    expect(contrast(darkToken('color-muted'), darkToken('color-paper'))).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(contrast(darkToken('color-muted'), darkToken('color-card'))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('meets WCAG contrast for paper text on teal buttons (>= 4.5)', () => {
     expect(contrast(token('color-paper'), token('color-accent'))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token('color-paper'), token('color-accent-deep'))).toBeGreaterThanOrEqual(4.5);

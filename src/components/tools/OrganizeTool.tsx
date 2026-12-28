@@ -101,7 +101,7 @@ function Thumb({ entry, tile }: { entry: PdfEntry; tile: PageTile }) {
           }}
         />
       ) : (
-        <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-ink/40">
+        <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-muted">
           {failed ? 'Preview unavailable' : tile.deleted ? 'Deleted' : 'Loading preview…'}
         </span>
       )}
@@ -285,7 +285,7 @@ export default function OrganizeTool() {
                   {movedCount > 0 ? ` · ${movedCount} moved` : ''}
                   {selected.size > 0 ? ` · ${selected.size} selected` : ''}
                 </Eyebrow>
-                <span className="mx-1 text-ink/25">|</span>
+                <span className="mx-1 text-muted">|</span>
                 <button
                   type="button"
                   className={btnSmall}

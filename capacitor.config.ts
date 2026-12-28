@@ -22,6 +22,13 @@ const config: CapacitorConfig = {
     // keeps module workers / service-worker semantics closest to the web.
     allowMixedContent: false,
   },
+  plugins: {
+    SplashScreen: {
+      // Hold the native splash (dark/light lockup) until React's first
+      // paint, then hide explicitly — no cream fallback flash (BUG-01).
+      launchAutoHide: false,
+    },
+  },
 };
 
 export default config;

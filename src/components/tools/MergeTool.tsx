@@ -151,7 +151,7 @@ export default function MergeTool() {
                   <div
                     aria-hidden="true"
                     title="Drag to reorder"
-                    className="flex w-6 shrink-0 cursor-grab items-center justify-center text-ink/35 select-none"
+                    className="flex w-6 shrink-0 cursor-grab items-center justify-center text-muted select-none"
                   >
                     ⠿
                   </div>
@@ -162,7 +162,7 @@ export default function MergeTool() {
                       className="h-16 w-11 shrink-0 rounded border border-rule bg-white object-cover object-top sm:h-20 sm:w-14"
                     />
                   ) : (
-                    <div className="flex h-16 w-11 shrink-0 items-center justify-center rounded border border-dashed border-rule bg-paper text-[10px] font-semibold text-ink/40 sm:h-20 sm:w-14">
+                    <div className="flex h-16 w-11 shrink-0 items-center justify-center rounded border border-dashed border-rule bg-paper text-[10px] font-semibold text-muted sm:h-20 sm:w-14">
                       PDF
                     </div>
                   )}
@@ -171,21 +171,23 @@ export default function MergeTool() {
                     <div className="mt-1.5 flex gap-1.5">
                       <button
                         type="button"
-                        className={btnGhost}
+                        className="grid h-9 w-10 place-items-center rounded-lg border border-rule bg-card text-base leading-none text-ink transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
                         disabled={i === 0 || busy}
                         onClick={() => move(i, i - 1)}
                         aria-label={`Move ${entry.name} up`}
+                        title="Move up"
                       >
-                        ↑ Up
+                        ↑
                       </button>
                       <button
                         type="button"
-                        className={btnGhost}
+                        className="grid h-9 w-10 place-items-center rounded-lg border border-rule bg-card text-base leading-none text-ink transition hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
                         disabled={i === entries.length - 1 || busy}
                         onClick={() => move(i, i + 1)}
                         aria-label={`Move ${entry.name} down`}
+                        title="Move down"
                       >
-                        ↓ Down
+                        ↓
                       </button>
                     </div>
                   </div>
