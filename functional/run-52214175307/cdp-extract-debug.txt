@@ -1,0 +1,3 @@
+out_name=filebound-photo-sample-merged.pdf
+diag=filebound-photo-sample-merged.pdf|blob:https://localhost/c8ab3bc7-510e-43f8-|len=59
+A(fetch+btoa) bytes=402285 head=JVBERi0xLjcKJYGBgYEKCjEgMCBvYmoKPDwKL1R5cGUgL1BhZ2VzCi9LaWRzIFsgOCAwIFIgOSAwIFIgMTQgMCBSIDE1IDAgUiAxNiAwIFIgXQovQ291bnQg

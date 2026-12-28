@@ -1,0 +1,9 @@
+run_id: 52214175307
+run_url: https://github.com/saturogojo777/FileBound/actions/runs/52214175307
+commit: 5ab08c5c20c4b4763b9a518472033ffd5302aa5c
+ref: arena/8b3dda08-filebound
+emulator_api: 33
+started_utc: 2026-12-28T03:05:29Z
+apk_path: app/build/outputs/apk/debug/app-debug.apk
+apk_size_bytes: 30326259
+apk_sha256: a93ee08a6ab73df0e22acc55a6da0cad36d82afb0fe49593223358ae79f4ca2d
