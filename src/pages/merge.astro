@@ -1,0 +1,11 @@
+---
+import ToolShell from '../components/ToolShell.astro';
+import { tools } from '../data/tools';
+import MergeTool from '../components/tools/MergeTool';
+
+const tool = tools.find((t) => t.slug === 'merge')!;
+---
+
+<ToolShell tool={tool}>
+  <MergeTool client:visible />
+</ToolShell>

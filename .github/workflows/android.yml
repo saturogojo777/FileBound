@@ -1,0 +1,123 @@
+name: Android APK
+
+# Builds the Capacitor-wrapped FileBound app (the fully bundled Astro
+# site in dist/, loaded locally by the WebView — no server contact).
+#
+# Manual runs only (workflow_dispatch): building an artifact on every
+# push burned Actions minutes without adding signal — the release run
+# builds and publishes the APK in one go, e.g.:
+#   gh workflow run android.yml --ref arena/8b3dda08-filebound -f tag=app-v1.0.0
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create (e.g. app-v1.0.0)'
+        required: true
+        default: 'app-v1.0.0'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app (dist/)
+        run: npm run build
+
+      - name: Set up Java 21 (Capacitor 7 requirement)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK 36
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+
+      - name: Sync web assets into the Android project
+        run: npx cap sync android
+
+      - name: Point APK start page at the app (/app)
+        run: node scripts/prepare-android.mjs
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          ./gradlew assembleDebug --no-daemon > build.log 2>&1 || true
+          tail -n 40 build.log
+          if grep -q "BUILD FAILED" build.log; then
+            ERR=$(grep -A8 "What went wrong" build.log | head -c 1800 | sed 's/%/%25/g;s/\r/%0D/g;s/$/%0A/' | tr -d '\n')
+            echo "::error title=Gradle failure::$ERR"
+            ERRL=$(grep -E "error:|e: file|Execution failed for task|Could not resolve|unresolved reference" build.log | head -c 1800 | sed 's/%/%25/g;s/\r/%0D/g;s/$/%0A/' | tr -d '\n')
+            echo "::error title=Gradle error lines::$ERRL"
+            exit 1
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FileBound-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: FileBound-apk
+
+      - name: Rename APK
+        run: mv app-debug.apk FileBound.apk
+
+      - name: Create GitHub Release with APK asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: FileBound Android ${{ inputs.tag }}
+          body: |
+            ## FileBound Android App
+
+            The complete FileBound toolkit as a native Android app — all
+            eight PDF tools (Compress, Merge, Split, Images to PDF,
+            Watermark, Protect, Rotate & Reorder, OCR) working fully
+            offline. Processing happens 100% on your device; no file is
+            ever uploaded.
+
+            ### Install
+            1. Download `FileBound.apk` below on your phone.
+            2. Open it — Android will ask to allow installs from this
+               source (this build is debug-signed for sideloading;
+               that prompt is expected).
+            3. Tap Install. The teal FileBound icon lands on your home
+               screen.
+
+            ### Notes
+            - This repository is public — no account needed to download.
+            - A signed release build (Play Store ready) can be cut from
+              the same `android/` project later.
+          files: FileBound.apk

@@ -1,0 +1,11 @@
+---
+import ToolShell from '../components/ToolShell.astro';
+import { tools } from '../data/tools';
+import OrganizeTool from '../components/tools/OrganizeTool';
+
+const tool = tools.find((t) => t.slug === 'rotate-reorder')!;
+---
+
+<ToolShell tool={tool}>
+  <OrganizeTool client:visible />
+</ToolShell>

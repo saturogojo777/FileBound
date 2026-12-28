@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'design/**'
+  pull_request:
+
+# Cancel superseded runs on the same ref — when several pushes land in
+# a row, only the newest run matters; the rest are pure minute spend.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Placeholder origin so canonical/sitemap generation is exercised in
+    # CI artifacts (never deployed). Production sets its real origin.
+    env:
+      ASTRO_SITE: https://filebound.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # Static half of the Phase 4 privacy gate: no external endpoints
+      # or network channels in the built output.
+      - run: npm run privacy:check
+
+  # Runtime half of the privacy gate (Phase 4 release gate): Playwright
+  # intercepts every request while each tool processes a real file and
+  # asserts nothing leaves the device. Also proves engines stay lazy.
+  e2e:
+    runs-on: ubuntu-latest
+    env:
+      ASTRO_SITE: https://filebound.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright chromium (cached)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npx playwright test
+
+  # Verifies the Astro 7 upgrade path continuously. Astro 7.5 requires
+  # Node >=22.23.4 (the build sandbox runs 22.22.3, so the upgrade
+  # itself is not committed yet); this job proves it builds on current
+  # Node 22 so the upgrade is a one-command follow-up.
+  astro7-smoke:
+    # Weekly + manual only: proving the upgrade path on every push costs
+    # a full extra `npm install astro@latest` + build each time.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install astro@latest @astrojs/react@latest
+      - run: npm run build

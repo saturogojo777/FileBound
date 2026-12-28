@@ -1,0 +1,11 @@
+---
+import ToolShell from '../components/ToolShell.astro';
+import { tools } from '../data/tools';
+import OcrTool from '../components/tools/OcrTool';
+
+const tool = tools.find((t) => t.slug === 'ocr')!;
+---
+
+<ToolShell tool={tool}>
+  <OcrTool client:visible />
+</ToolShell>

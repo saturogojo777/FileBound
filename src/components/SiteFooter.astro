@@ -1,0 +1,74 @@
+---
+const year = new Date().getFullYear();
+---
+
+<footer class="mt-20 border-t border-rule">
+  <div class="mx-auto grid w-full max-w-5xl gap-8 px-5 py-10 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
+    <div>
+      <p class="font-display text-xl font-semibold text-ink">
+        File<span class="text-accent">Bound</span>
+      </p>
+      <p class="mt-2 max-w-sm text-sm leading-relaxed text-ink/70">
+        Free PDF tools that run entirely in your browser. Your files are processed in memory on your
+        own device — there is no server for them to be uploaded to.
+      </p>
+      <p class="mt-4 text-xs font-semibold tracking-[0.14em] text-accent uppercase">
+        No uploads · No accounts · No ads · No daily limits
+      </p>
+    </div>
+
+    <nav aria-label="Footer">
+      <p class="text-xs font-semibold tracking-[0.14em] text-ink/50 uppercase">Toolkit</p>
+      <ul class="mt-3 space-y-2 text-sm">
+        <li>
+          <a class="text-ink/75 transition-colors hover:text-accent" href="/compress/">
+            Compress
+          </a>
+        </li>
+        <li>
+          <a class="text-ink/75 transition-colors hover:text-accent" href="/merge/">
+            Merge
+          </a>
+        </li>
+        <li>
+          <a class="text-ink/75 transition-colors hover:text-accent" href="/split/">
+            Split
+          </a>
+        </li>
+        <li>
+          <a class="text-ink/75 transition-colors hover:text-accent" href="/ocr/">
+            OCR
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <nav aria-label="More">
+      <p class="text-xs font-semibold tracking-[0.14em] text-ink/50 uppercase">More</p>
+      <ul class="mt-3 space-y-2 text-sm">
+        <li>
+          <a class="text-ink/75 transition-colors hover:text-accent" href="/privacy/">
+            Privacy
+          </a>
+        </li>
+        <li>
+          <a class="text-ink/75 transition-colors hover:text-accent" href="/about/">
+            About &amp; open source
+          </a>
+        </li>
+        <li>
+          <a class="text-ink/75 transition-colors hover:text-accent" href="/offline/">
+            Offline help
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+
+  <div class="border-t border-rule">
+    <div class="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-5 py-4 text-xs text-ink/55 sm:px-8">
+      <span>© {year} FileBound contributors. Free and open source under AGPL-3.0.</span>
+      <span>Processed on your device. Nothing uploads.</span>
+    </div>
+  </div>
+</footer>

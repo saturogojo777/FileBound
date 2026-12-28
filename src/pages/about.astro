@@ -1,0 +1,109 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="About & open source — FileBound"
+  description="What FileBound is, how it works entirely in your browser, and the open-source projects it builds on."
+>
+  <article class="animate-fade-in-up max-w-3xl pt-12 sm:pt-16">
+    <p class="text-xs font-semibold tracking-[0.22em] text-accent uppercase">About</p>
+    <h1 class="mt-4 font-display text-4xl leading-tight font-semibold tracking-tight text-ink sm:text-5xl">
+      A binder on your desk, not a server in the cloud.
+    </h1>
+    <p class="mt-5 text-lg leading-relaxed text-ink/75">
+      FileBound is a free, open-source PDF toolkit that runs entirely in your web browser. Compress,
+      merge, split, watermark, protect, rearrange and OCR PDFs — on your own device, with no
+      uploads, accounts, ads, or daily limits.
+    </p>
+
+    <div class="mt-10 space-y-10 text-base leading-relaxed text-ink/80">
+      <section>
+        <h2 class="font-display text-2xl font-semibold text-ink">How it works</h2>
+        <p class="mt-3">
+          The site is a set of static pages (built with Astro). Each tool is a small interactive
+          island using proven open-source libraries: <em>pdf-lib</em> (and its maintained
+          <em>@cantoo/pdf-lib</em> fork, which adds AES-256 encryption) for editing documents,
+          <em>PDF.js</em> for rendering page thumbnails and previews, Ghostscript compiled to
+          WebAssembly for real compression, and Tesseract.js for OCR. Everything is bundled and
+          self-hosted with the page — including fonts — so nothing you open or process depends on a
+          third-party service.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="font-display text-2xl font-semibold text-ink">Standing on prior art</h2>
+        <p class="mt-3">
+          FileBound’s behaviour was designed by studying excellent open-source predecessors at the
+          source-code level, including:
+        </p>
+        <ul class="mt-3 list-disc space-y-2 pl-6">
+          <li>
+            <a
+              class="font-medium text-accent underline underline-offset-4 hover:text-accent-deep"
+              href="https://github.com/Stirling-Tools/Stirling-PDF"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Stirling-PDF
+            </a>
+            — the self-hosted platform whose operation semantics (compression retry rules, OCR
+            fallbacks, password handling) we follow.
+          </li>
+          <li>
+            <a
+              class="font-medium text-accent underline underline-offset-4 hover:text-accent-deep"
+              href="https://github.com/jere-mie/pdftools"
+              target="_blank"
+              rel="noreferrer"
+            >
+              jere-mie’s pdftools
+            </a>
+            — the client-side Astro + pdf-lib + Ghostscript-WASM toolkit that proves this
+            architecture.
+          </li>
+          <li>
+            <a
+              class="font-medium text-accent underline underline-offset-4 hover:text-accent-deep"
+              href="https://github.com/shin9625/localpdf"
+              target="_blank"
+              rel="noreferrer"
+            >
+              LocalPDF
+            </a>
+            — for its offline PWA approach and careful watermark handling.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 class="font-display text-2xl font-semibold text-ink">Free and open source</h2>
+        <p class="mt-3">
+          FileBound is released under the
+          <strong>GNU Affero General Public License v3.0 (AGPL-3.0)</strong> — the same licence
+          family as the Ghostscript engine it uses for compression. That means the source code that
+          runs here is available to everyone, forever, and improvements must be shared back. There
+          are no paid APIs, paid SDKs, or paid cloud services anywhere in the stack; the deployed
+          site is static files on a free static host.
+        </p>
+      </section>
+
+      <section>
+        <h2 class="font-display text-2xl font-semibold text-ink">Honest limits</h2>
+        <p class="mt-3">
+          On-device processing is bounded by your device: very large files warn before they can
+          overwhelm a browser tab, browser OCR is slower than server OCR and produces a text layer
+          over rendered pages, and forgotten passwords are unrecoverable by design. We’d rather
+          state those plainly than hide them behind a paywall. See the
+          <a
+            href="/privacy/"
+            class="font-medium text-accent underline underline-offset-4 hover:text-accent-deep"
+          >
+            Privacy page
+          </a>
+          for exactly how your files are handled.
+        </p>
+      </section>
+    </div>
+  </article>
+</Layout>

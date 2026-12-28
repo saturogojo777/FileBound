@@ -1,0 +1,38 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Offline — FileBound"
+  description="FileBound works offline after your first visit."
+  noindex
+>
+  <article class="animate-fade-in-up max-w-2xl pt-12 sm:pt-16">
+    <p class="text-xs font-semibold tracking-[0.22em] text-accent uppercase">Offline</p>
+    <h1 class="mt-4 font-display text-4xl leading-tight font-semibold tracking-tight text-ink sm:text-5xl">
+      You’re offline — the desk still works.
+    </h1>
+    <p class="mt-5 text-lg leading-relaxed text-ink/75">
+      This page is shown when you’re offline and the page you asked for isn’t cached yet. Pages
+      you’ve visited before on this device remain available — including the toolkit index.
+    </p>
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a
+        href="/"
+        class="inline-flex rounded-xl bg-accent px-6 py-3 font-display text-base font-semibold text-paper transition-colors hover:bg-accent-deep"
+      >
+        Back to the toolkit
+      </a>
+      <a
+        href="/privacy/"
+        class="inline-flex rounded-xl border-2 border-rule bg-card px-6 py-3 font-display text-base font-semibold text-ink transition-colors hover:border-accent hover:text-accent"
+      >
+        Privacy, briefly
+      </a>
+    </div>
+    <p class="mt-8 text-sm leading-relaxed text-ink/60">
+      Tip: visit the home page once while online, and FileBound precaches its shell for offline use.
+      Your documents are never cached — they exist only in memory while a tab is open.
+    </p>
+  </article>
+</Layout>

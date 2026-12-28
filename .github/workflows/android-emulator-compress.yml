@@ -1,0 +1,906 @@
+name: Android Emulator — Compress Pilot
+
+# Phase A functional pilot (manual only): builds the real FileBound debug
+# APK, installs it on an API 33 emulator, drives the actual app UI with
+# adb/UIAutomator dumps, compresses a fixture PDF (photo/noise/scanned/sample) through
+# the system file picker, pulls the generated PDF back and validates it.
+#
+# Evidence: 7-day CI artifacts + an append-only evidence branch
+# (android-emulator-evidence/functional/run-<id>/). Synthetic fixtures
+# only — no personal data. No release is created and no app source is
+# changed by this workflow.
+#
+# `contents: write` is scoped to this job solely so the publish step can
+# push evidence files to the dedicated evidence branch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fixture:
+        description: 'Fixture key'
+        required: true
+        type: choice
+        default: photo
+        options: [photo, noise, scanned, sample]
+      mode:
+        description: 'Compress mode'
+        required: true
+        type: choice
+        default: target
+        options: [target, preset]
+      target_kb:
+        description: 'Target size in KB (target mode)'
+        required: true
+        type: number
+        default: 150
+      tool:
+        description: 'Tool under test'
+        required: true
+        type: choice
+        default: merge
+        options: [merge, compress, split]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-emulator-compress-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compress-pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      API_LEVEL: '33'
+      AVD_NAME: fb_pilot
+      EVIDENCE_BRANCH: android-emulator-evidence
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Record run metadata
+        run: |
+          mkdir -p pilot-evidence pilot-out
+          {
+            echo "run_id: $GITHUB_RUN_ID"
+            echo "run_url: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "commit: $(git rev-parse HEAD)"
+            echo "ref: $GITHUB_REF_NAME"
+            echo "emulator_api: $API_LEVEL"
+            echo "started_utc: $(date -u +%FT%TZ)"
+          } | tee pilot-evidence/run-meta.txt
+          cp pilot-evidence/run-meta.txt functional-report.txt
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app (dist/)
+        run: npm run build
+
+      - name: Set up Java 21 (Capacitor 7 requirement)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK 36
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-36 build-tools;36.0.0'
+
+      - name: Sync web assets + build debug APK
+        id: build
+        run: |
+          npx cap sync android
+          node scripts/prepare-android.mjs
+          cd android
+          ./gradlew assembleDebug --no-daemon > ../pilot-evidence/gradle-build.log 2>&1 || true
+          tail -n 40 ../pilot-evidence/gradle-build.log
+          if grep -q "BUILD FAILED" ../pilot-evidence/gradle-build.log; then
+            echo "build | FAIL | gradle assembleDebug failed (see gradle-build.log in evidence)"
+            exit 1
+          fi
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          {
+            echo "apk_path: $APK"
+            echo "apk_size_bytes: $(stat -c%s "$APK")"
+            echo "apk_sha256: $(sha256sum "$APK" | cut -d' ' -f1)"
+          } | tee -a ../pilot-evidence/run-meta.txt ../functional-report.txt
+          echo "build | PASS | debug APK assembled" | tee -a ../functional-report.txt
+
+      - name: Upload APK artifact (7-day retention)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: FileBound-apk-pilot
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Enable KVM
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || echo "/dev/kvm missing after udev rule"
+
+      - name: Install emulator + API 33 system image
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER="$(command -v sdkmanager)"
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "emulator" "platform-tools" "system-images;android-${API_LEVEL};default;x86_64" 2>&1 | tail -5
+          echo "${ANDROID_HOME}/platform-tools:${ANDROID_HOME}/emulator:${ANDROID_HOME}/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+
+      - name: Functional drive — install, launch, compress, retrieve, validate
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          # Every adb call is time-bounded: a wedged emulator must never
+          # hang the step past the job timeout (run 52116972069 lesson).
+          adb() { timeout 45 "$ANDROID_HOME/platform-tools/adb" "$@"; }
+          EV=pilot-evidence
+          record() { echo "$*" | tee -a functional-report.txt; }
+          now() { date +%s; }
+
+          cat > tap.py <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          mode, pat, path = sys.argv[1], sys.argv[2], sys.argv[3]
+          tree = ET.parse(path)
+          best = None
+          for n in tree.iter("node"):
+              text = n.get("text") or ""
+              desc = n.get("content-desc") or ""
+              hay = desc if mode in ("cd", "cdc") else text
+              ok = (hay == pat) if mode in ("exact", "cd") else (pat in hay)
+              if ok and n.get("bounds"):
+                  b = n.get("bounds").strip("[]").split("][")
+                  x1, y1 = b[0].split(","); x2, y2 = b[1].split(",")
+                  area = (int(x2) - int(x1)) * (int(y2) - int(y1))
+                  rank = (0 if hay == pat else 1, area)
+                  if best is None or rank < best[0]:
+                      best = (rank, (int(x1) + int(x2)) // 2, (int(y1) + int(y2)) // 2)
+          if best:
+              print(f"{best[1]} {best[2]}")
+              sys.exit(0)
+          sys.exit(1)
+          PY
+
+          dump_ui() {
+            # uiautomator intermittently dies on this WebView tree
+            # (AccessibilityNodeInfoDumper NPE, run 52128023074): remove
+            # any stale dump first, retry, require a complete tree.
+            local tries=0
+            while [ $tries -lt 3 ]; do
+              tries=$((tries+1))
+              timeout 30 adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1
+              timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+              if timeout 30 adb pull /sdcard/ui.xml "$1" >/dev/null 2>&1 && grep -q "</hierarchy>" "$1" 2>/dev/null; then
+                return 0
+              fi
+              sleep 2
+            done
+            return 1
+          }
+          shot() { timeout 30 adb shell screencap -p /sdcard/shot.png >/dev/null 2>&1; timeout 30 adb pull /sdcard/shot.png "$EV/$1" >/dev/null 2>&1; }
+          tap_text() {
+            local xy
+            xy=$(python3 tap.py "$1" "$3" "$2" 2>/dev/null) || return 1
+            adb shell input tap $xy >/dev/null 2>&1
+            return 0
+          }
+          top_pkg() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity | tr -d '\r'; }
+
+          # CDP (Chrome DevTools Protocol) helper — stdlib-only WebSocket
+          # client. The intake WebView accessibility tree is truncated
+          # (10-node dumps, runs 52128023074/52128778313), so in-page
+          # buttons there are driven via DOM clicks when the debug APK's
+          # DevTools socket is available.
+          cat > cdp.py <<'PY'
+          import base64, json, os, socket, struct, sys, urllib.request
+
+          def ws_connect(url):
+              rest = url[5:] if url.startswith("ws://") else url
+              hostport, _, path = rest.partition("/")
+              host, _, port = hostport.partition(":")
+              s = socket.create_connection((host, int(port or 9222)), timeout=20)
+              key = base64.b64encode(os.urandom(16)).decode()
+              req = ("GET /" + path + " HTTP/1.1\r\nHost: " + hostport + "\r\n"
+                     "Upgrade: websocket\r\nConnection: Upgrade\r\n"
+                     "Sec-WebSocket-Key: " + key + "\r\n"
+                     "Sec-WebSocket-Version: 13\r\n\r\n")
+              s.sendall(req.encode())
+              buf = b""
+              while b"\r\n\r\n" not in buf:
+                  chunk = s.recv(4096)
+                  if not chunk:
+                      raise IOError("handshake closed")
+                  buf += chunk
+              return s
+
+          def ws_send(s, payload):
+              data = payload.encode()
+              mask = os.urandom(4)
+              header = bytearray([0x81])
+              if len(data) < 126:
+                  header.append(0x80 | len(data))
+              elif len(data) < 65536:
+                  header.append(0x80 | 126)
+                  header += struct.pack(">H", len(data))
+              else:
+                  header.append(0x80 | 127)
+                  header += struct.pack(">Q", len(data))
+              masked = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+              s.sendall(bytes(header) + mask + masked)
+
+          def _recvn(s, n):
+              buf = b""
+              while len(buf) < n:
+                  chunk = s.recv(n - len(buf))
+                  if not chunk:
+                      raise IOError("socket closed")
+                  buf += chunk
+              return buf
+
+          def ws_recv(s):
+              payload = b""
+              while True:
+                  h = _recvn(s, 2)
+                  fin = h[0] & 0x80
+                  op = h[0] & 0x0F
+                  ln = h[1] & 0x7F
+                  if ln == 126:
+                      ln = struct.unpack(">H", _recvn(s, 2))[0]
+                  elif ln == 127:
+                      ln = struct.unpack(">Q", _recvn(s, 8))[0]
+                  if h[1] & 0x80:
+                      _recvn(s, 4)
+                  data = _recvn(s, ln) if ln else b""
+                  if op == 9:
+                      continue
+                  if op == 8:
+                      raise IOError("ws closed")
+                  payload += data
+                  if fin:
+                      break
+              return payload.decode("utf-8", "replace")
+
+          def page_wsurl():
+              with urllib.request.urlopen("http://127.0.0.1:9222/json/list", timeout=15) as r:
+                  targets = json.loads(r.read().decode())
+              pages = [t for t in targets if t.get("type") == "page" and t.get("webSocketDebuggerUrl")]
+              for t in pages:
+                  if "localhost" in (t.get("url") or ""):
+                      return t["webSocketDebuggerUrl"]
+              return pages[0]["webSocketDebuggerUrl"] if pages else None
+
+          def cdp_eval(expr, await_promise=False):
+              s = ws_connect(page_wsurl())
+              ws_send(s, json.dumps({"id": 1, "method": "Runtime.evaluate",
+                      "params": {"expression": expr, "returnByValue": True, "awaitPromise": await_promise}}))
+              try:
+                  while True:
+                      msg = json.loads(ws_recv(s))
+                      if msg.get("id") == 1:
+                          return msg.get("result", {}).get("result", {}).get("value")
+              finally:
+                  s.close()
+
+          if __name__ == "__main__":
+              if sys.argv[1] == "probe":
+                  u = page_wsurl()
+                  print(u or "")
+                  sys.exit(0 if u else 1)
+              v = cdp_eval(sys.argv[2], await_promise=(sys.argv[1] == "evala"))
+              print(v if isinstance(v, str) else json.dumps(v))
+          PY
+          CDP_URL=""
+          cdp_setup() {
+            [ -n "$CDP_URL" ] && return 0
+            local sock
+            sock=$(adb shell cat /proc/net/unix 2>/dev/null | grep -o 'webview_devtools_remote_[0-9]*' | head -1 | tr -d '\r')
+            echo "$sock" > "$EV/cdp-socket.txt" 2>/dev/null || true
+            [ -n "$sock" ] || return 1
+            adb forward --remove tcp:9222 >/dev/null 2>&1 || true
+            adb forward tcp:9222 "localabstract:$sock" >/dev/null 2>&1 || return 1
+            CDP_URL=$(timeout 20 python3 cdp.py probe 2>/dev/null) || return 1
+            [ -n "$CDP_URL" ]
+          }
+          cdp_eval() { timeout 30 python3 cdp.py eval "$1" 2>/dev/null; }
+          cdp_evala() { timeout 60 python3 cdp.py evala "$1" 2>/dev/null; }
+
+          if [ "$BUILD_OK" != "1" ]; then
+            record "build | BLOCKED | APK build did not succeed; emulator drive skipped"
+            record "launch | NOT TESTED | no APK"
+            record "compress | NOT TESTED | no APK"
+            record "output | NOT TESTED | no APK"
+            exit 0
+          fi
+
+          # ---------- emulator boot ----------
+          T0=$(now)
+          adb kill-server >/dev/null 2>&1 || true
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | timeout 180 avdmanager create avd -n "$AVD_NAME" -k "system-images;android-${API_LEVEL};default;x86_64" -d pixel_4 --force > "$EV/avd-create.log" 2>&1 || true
+          if ! avdmanager list avd 2>/dev/null | grep -q "$AVD_NAME"; then
+            record "emulator-boot | BLOCKED | AVD creation failed (see avd-create.log in evidence)"
+            tail -n 100 "$EV/avd-create.log" > "$EV/emulator-tail.log" 2>/dev/null || true
+            { echo "# FileBound functional pilot — run $GITHUB_RUN_ID"; echo ""; cat functional-report.txt; } > "$EV/SUMMARY.md"
+            exit 0
+          fi
+          nohup emulator -avd "$AVD_NAME" -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect -netdelay none -netspeed full > "$EV/emulator.log" 2>&1 &
+          echo $! > emulator.pid
+          timeout 120 adb wait-for-device >/dev/null 2>&1 || true
+          BOOT_OK=0
+          for i in $(seq 1 40); do
+            V=$(timeout 15 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            [ "$V" = "1" ] && { BOOT_OK=1; break; }
+            sleep 5
+          done
+          if [ "$BOOT_OK" != "1" ]; then
+            record "emulator-boot | BLOCKED | API $API_LEVEL emulator did not finish booting in 300s (see emulator.log tail in evidence)"
+            tail -n 100 "$EV/emulator.log" > "$EV/emulator-tail.log" 2>/dev/null || true
+            { echo "# FileBound functional pilot — run $GITHUB_RUN_ID"; echo ""; cat functional-report.txt; } > "$EV/SUMMARY.md"
+            exit 0
+          fi
+          record "emulator-boot | PASS | API $API_LEVEL x86_64 booted in $(( $(now) - T0 ))s"
+
+          # ---------- install + launch ----------
+          T0=$(now)
+          timeout 300 adb install -r android/app/build/outputs/apk/debug/app-debug.apk > "$EV/adb-install.log" 2>&1 || true
+          adb shell am start -W -n com.filebound.app/.MainActivity > "$EV/am-start.txt" 2>&1
+          # Bounded poll: first WebView load on a cold emulator can take
+          # well over 10s. Re-issue am start once mid-poll in case the
+          # first attempt raced boot/keyguard.
+          for i in $(seq 1 18); do
+            dump_ui "$EV/ui-home.xml"
+            grep -q "Compress PDF" "$EV/ui-home.xml" 2>/dev/null && break
+            [ "$i" = "6" ] && adb shell am start -W -n com.filebound.app/.MainActivity >> "$EV/am-start.txt" 2>&1
+            sleep 5
+          done
+          shot shot-01-home.png
+          if grep -q "Compress PDF" "$EV/ui-home.xml" 2>/dev/null; then
+            record "launch | PASS | app installed in $(( $(now) - T0 ))s; home UI shows tool cards (Compress PDF visible)"
+          else
+            record "launch | BLOCKED | app launched but home tool cards not found in UI dump (see shot-01-home.png / ui-home.xml; possible old-WebView blank)"
+          fi
+
+          # ---------- fixture push (before picker) ----------
+          # Fixture selection: dispatch input on manual runs; push-boot
+          # defaults to photo/target (Phase B shrink proof).
+          case "${FIXTURE_KEY:-photo}" in
+            noise)   FIX_SRC="tests/fixtures/noise-1mb.pdf"; FIX_NAME="filebound-noise-1mb.pdf" ;;
+            scanned) FIX_SRC="tests/fixtures/scanned.pdf"; FIX_NAME="filebound-scanned.pdf" ;;
+            sample)  FIX_SRC="tests/fixtures/sample.pdf"; FIX_NAME="filebound-sample.pdf" ;;
+            *)       FIX_SRC="tests/fixtures/photo-sample.pdf"; FIX_NAME="filebound-photo-sample.pdf" ;;
+          esac
+          record "config | INFO | tool=${TOOL:-merge} fixture=$FIX_NAME mode=${COMPRESS_MODE:-target} target_kb=${TARGET_KB:-150}"
+          case "${TOOL:-merge}" in
+            compress) CARD_TEXT="Compress PDF"; INTAKE_TEXT="Tap to select PDF"; RUN_TEXT="Compress"; DONE_TEXT="Compression complete"; FAIL_TEXT="Compression failed"; SAVE_TEXT="Open" ;;
+            split) CARD_TEXT="Split PDF"; INTAKE_TEXT="Tap to select PDF"; RUN_TEXT="Split PDF"; DONE_TEXT="Download all as ZIP"; FAIL_TEXT="Splitting failed"; SAVE_TEXT="↓ Download all as ZIP" ;;
+            *) CARD_TEXT="Merge PDF"; INTAKE_TEXT="Tap to select PDFs"; RUN_TEXT="Merge PDFs"; DONE_TEXT="Download merged PDF"; FAIL_TEXT="Merging failed"; SAVE_TEXT="Save a copy" ;;
+          esac
+          FIX_SHA=$(sha256sum "$FIX_SRC" | cut -d' ' -f1)
+          adb push "$FIX_SRC" "/sdcard/Download/$FIX_NAME" >/dev/null 2>&1
+          adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$FIX_NAME" >/dev/null 2>&1
+          sleep 5
+          DEV_SHA=$(adb shell sha256sum "/sdcard/Download/$FIX_NAME" 2>/dev/null | cut -d' ' -f1 | tr -d '\r')
+          record "fixture-push | $([ "$DEV_SHA" = "$FIX_SHA" ] && echo PASS || echo FAIL) | $FIX_NAME sha256 on device=$DEV_SHA (repo=$FIX_SHA)"
+
+          SECONDARY_SRC=""; SECONDARY_NAME=""
+          if [ "${TOOL:-merge}" = "merge" ]; then
+            SECONDARY_SRC="tests/fixtures/sample.pdf"; SECONDARY_NAME="filebound-sample.pdf"
+            adb push "$SECONDARY_SRC" "/sdcard/Download/$SECONDARY_NAME" >/dev/null 2>&1
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$SECONDARY_NAME" >/dev/null 2>&1
+            sleep 3
+            SEC_SHA=$(adb shell sha256sum "/sdcard/Download/$SECONDARY_NAME" 2>/dev/null | cut -d' ' -f1 | tr -d '\r')
+            REPO_SEC_SHA=$(sha256sum "$SECONDARY_SRC" | cut -d' ' -f1)
+            record "merge-fixture-push | $([ "$SEC_SHA" = "$REPO_SEC_SHA" ] && echo PASS || echo FAIL) | $SECONDARY_NAME sha256 on device=$SEC_SHA (repo=$REPO_SEC_SHA)"
+          fi
+
+          # ---------- navigate to tool ----------
+          TAP_OK=0
+          for try in 1 2 3; do
+            dump_ui /tmp/ui-nav.xml
+            if tap_text contains /tmp/ui-nav.xml "$CARD_TEXT"; then TAP_OK=1; break; fi
+            sleep 3
+          done
+          sleep 4
+          # Poll for the intake. uiautomator dumps on the intake screen
+          # can be truncated/empty (run 52128023074: visually on intake,
+          # dump 0 bytes) — also accept "home heading gone from a
+          # non-empty dump" as arrival evidence.
+          NAV_OK=0
+          for try in $(seq 1 8); do
+            dump_ui "$EV/ui-compress-tool.xml" || true
+            if grep -q "$INTAKE_TEXT" "$EV/ui-compress-tool.xml" 2>/dev/null; then NAV_OK=1; break; fi
+            if [ "$TAP_OK" = "1" ] && [ -s "$EV/ui-compress-tool.xml" ] && ! grep -q "Your PDF tools" "$EV/ui-compress-tool.xml" 2>/dev/null; then NAV_OK=1; break; fi
+            sleep 4
+          done
+          shot shot-02-compress-tool.png
+          if [ "$TAP_OK" = "1" ] && [ "$NAV_OK" = "1" ]; then
+            record "navigate-compress | PASS | tool open ($CARD_TEXT), intake reached (UI dump)"
+          else
+            record "navigate-compress | BLOCKED | $CARD_TEXT intake not reached (see shot-02-compress-tool.png)"
+          fi
+
+          # ---------- file picker ----------
+          # ---------- file picker ----------
+          # pick_file <device-filename> <dump-tag>: tap the intake until
+          # the system picker opens, then tap the named file. Intake
+          # taps: uiautomator tree -> CDP DOM click -> fixed coordinates
+          # (1080x2280 pilot emulator dropzone center, run 52128023074).
+          # Picker-open rounds walk Downloads/Recent/roots/swipe.
+          cdp_setup || true
+          pick_file() {
+            local want="$1" tag="$2" s
+            for s in 1 2 3 4 5 6 7 8; do
+              dump_ui "$EV/ui-picker-$tag-s$s.xml" || true
+              if tap_text exact "$EV/ui-picker-$tag-s$s.xml" "$want" || tap_text contains "$EV/ui-picker-$tag-s$s.xml" "$want"; then
+                sleep 6
+                return 0
+              fi
+              if grep -q 'package="com.android.documentsui"' "$EV/ui-picker-$tag-s$s.xml" 2>/dev/null; then
+                case $s in
+                  1) tap_text contains "$EV/ui-picker-$tag-s$s.xml" "Downloads" || true ;;
+                  2) tap_text contains "$EV/ui-picker-$tag-s$s.xml" "Recent" || true ;;
+                  3) tap_text cd "$EV/ui-picker-$tag-s$s.xml" "Show roots" || tap_text contains "$EV/ui-picker-$tag-s$s.xml" "Browse" || true ;;
+                  4) tap_text contains "$EV/ui-picker-$tag-s$s.xml" "Downloads" || true ;;
+                  5) adb shell input swipe 500 1300 500 500 300 >/dev/null 2>&1 || true ;;
+                  6) tap_text contains "$EV/ui-picker-$tag-s$s.xml" "Downloads" || true ;;
+                  7) adb shell input swipe 500 1300 500 500 300 >/dev/null 2>&1 || true ;;
+                esac
+              else
+                if ! tap_text contains "$EV/ui-picker-$tag-s$s.xml" "$INTAKE_TEXT"; then
+                  if [ -n "$CDP_URL" ] && cdp_eval "(()=>{const els=[...document.querySelectorAll('button,label,div')]; const el=els.find(x=>x.textContent.trim().startsWith('$INTAKE_TEXT')); if(!el) return 'notfound'; el.click(); return 'clicked';})()" | grep -q clicked; then
+                    :
+                  else
+                    adb shell input tap 540 1030 >/dev/null 2>&1 || true
+                  fi
+                fi
+              fi
+              sleep 4
+            done
+            return 1
+          }
+          PICK_OK=0
+          if pick_file "$FIX_NAME" p; then PICK_OK=1; fi
+          SECOND_OK=1
+          if [ "${TOOL:-merge}" = "merge" ]; then
+            sleep 3
+            if ! pick_file "$SECONDARY_NAME" s; then SECOND_OK=0; fi
+          fi
+          shot shot-03-picker-or-after-pick.png
+          dump_ui "$EV/ui-after-pick.xml"
+          if [ "$PICK_OK" = "1" ] && [ "$SECOND_OK" = "1" ] && top_pkg | grep -q "com.filebound.app" && { grep -q "$FIX_NAME" "$EV/ui-after-pick.xml" 2>/dev/null || { [ -s "$EV/ui-after-pick.xml" ] && ! grep -q 'package="com.android.documentsui"' "$EV/ui-after-pick.xml" 2>/dev/null; }; }; then
+            record "picker-import | PASS | $FIX_NAME picked via system picker and loaded in app"
+          else
+            record "picker-import | BLOCKED | fixture not confirmed loaded in app (see shot-03 + ui-picker-s*.xml)"
+          fi
+
+          # ---------- compress ----------
+          COMP_RESULT="NOT TESTED"
+          if [ "$PICK_OK" = "1" ] && [ "$SECOND_OK" = "1" ]; then
+            if [ "${TOOL:-compress}" = "compress" ]; then
+            # Deterministic compress configuration via CDP (intake dumps
+            # are truncated; see CDP helper note). Modes: preset (Screen)
+            # or target (walk the ladder until output <= TARGET_KB KB).
+            cdp_setup || true
+            if [ -n "$CDP_URL" ]; then
+              if [ "${COMPRESS_MODE:-target}" = "preset" ]; then
+                cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim().startsWith('Screen')); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
+                sleep 1
+              else
+                cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='Target size'); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
+                sleep 1
+                cdp_eval "(()=>{const s=document.querySelector('select[aria-label=\"Target unit\"]'); if(!s) return 'noselect'; const set=Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value').set; set.call(s,'KB'); s.dispatchEvent(new Event('input',{bubbles:true})); s.dispatchEvent(new Event('change',{bubbles:true})); return 'unit:'+s.value;})()" >/dev/null 2>&1 || true
+                cdp_eval "(()=>{const i=document.getElementById('cmp-target'); if(!i) return 'noinput'; const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set; i.focus(); set.call(i,'${TARGET_KB:-150}'); i.dispatchEvent(new Event('input',{bubbles:true})); i.dispatchEvent(new Event('change',{bubbles:true})); return 'target:'+i.value;})()" >/dev/null 2>&1 || true
+                sleep 1
+              fi
+            fi
+            fi
+            shot shot-04-config.png
+            if [ "${TOOL:-merge}" = "split" ]; then
+              cdp_setup || true
+              if [ -n "$CDP_URL" ]; then
+                cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='Every page as its own file'); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
+                sleep 1
+              fi
+            fi
+            dump_ui /tmp/ui-pre.xml || true
+            COMP_TAPPED=0
+            if tap_text contains /tmp/ui-pre.xml "$RUN_TEXT"; then COMP_TAPPED=1; fi
+            if [ "$COMP_TAPPED" != "1" ]; then
+              # Intake WebView dumps are truncated (10-node trees), so
+              # tap_text rarely sees this screen's buttons. Fallback
+              # order: CDP DOM click -> scroll + tap_text -> coordinates
+              # (1080x2280 pilot emulator; button sits below the quality
+              # section, reached by scrolling).
+              if cdp_setup; then
+                record "cdp | INFO | DevTools socket found; page target acquired via CDP"
+              else
+                record "cdp | INFO | no DevTools socket/page target; coordinate fallback"
+              fi
+              if [ -n "$CDP_URL" ]; then
+                if cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim()==='$RUN_TEXT'); if(!b) return 'notfound'; b.scrollIntoView({block:'center'}); b.click(); return 'clicked';})()" | grep -q clicked; then COMP_TAPPED=1; fi
+              fi
+            fi
+            if [ "$COMP_TAPPED" != "1" ]; then
+              adb shell input swipe 540 1700 540 800 300 >/dev/null 2>&1 || true
+              sleep 2
+              dump_ui /tmp/ui-pre2.xml || true
+              if tap_text contains /tmp/ui-pre2.xml "$RUN_TEXT"; then COMP_TAPPED=1; fi
+            fi
+            if [ "$COMP_TAPPED" != "1" ]; then
+              adb shell input tap 540 1980 >/dev/null 2>&1 || true
+              COMP_TAPPED=1
+            fi
+            if [ "$COMP_TAPPED" = "1" ]; then
+              T_START=$(now)
+              record "compress-start | PASS | tapped $RUN_TEXT at $(date -u +%FT%TZ)"
+              WORK_SHOT=0
+              COMP_RESULT="BLOCKED"
+              DEADLINE=$(( T_START + 420 ))
+              while [ "$(now)" -lt "$DEADLINE" ]; do
+                if [ -n "$CDP_URL" ]; then
+                  TXT=$(cdp_eval "document.body.innerText")
+                  case "$TXT" in
+                    *"$DONE_TEXT"*) COMP_RESULT="PASS"; dump_ui "$EV/ui-complete.xml" || true; break ;;
+                    *"$FAIL_TEXT"*) COMP_RESULT="FAIL"; dump_ui "$EV/ui-complete.xml" || true; break ;;
+                  esac
+                fi
+                dump_ui /tmp/ui-poll.xml || true
+                if grep -q "$DONE_TEXT" /tmp/ui-poll.xml 2>/dev/null; then
+                  COMP_RESULT="PASS"
+                  cp /tmp/ui-poll.xml "$EV/ui-complete.xml"
+                  break
+                fi
+                if grep -q "$FAIL_TEXT" /tmp/ui-poll.xml 2>/dev/null; then
+                  COMP_RESULT="FAIL"
+                  cp /tmp/ui-poll.xml "$EV/ui-complete.xml"
+                  break
+                fi
+                if [ "$WORK_SHOT" = "0" ] && grep -qE "Working|Merging|Splitting" /tmp/ui-poll.xml 2>/dev/null; then
+                  shot shot-05-working.png
+                  WORK_SHOT=1
+                fi
+                sleep 5
+              done
+              record "compress | $COMP_RESULT | elapsed=$(( $(now) - T_START ))s (Ghostscript worker in WebView)"
+              shot shot-06-complete.png
+            else
+              record "compress | BLOCKED | $RUN_TEXT button not found after import (see ui-after-pick.xml)"
+            fi
+          else
+            record "compress | NOT TESTED | skipped: picker import not confirmed"
+          fi
+
+          # ---------- save via Open (+ share sheet dismiss) ----------
+          OUT_NAME=""
+          if [ "$COMP_RESULT" = "PASS" ]; then
+            if [ "${TOOL:-merge}" = "split" ]; then
+              [ -z "$CDP_URL" ] && cdp_setup || true
+              if [ -n "$CDP_URL" ]; then
+                cdp_eval "(()=>{window.__cap=null; const oc=URL.createObjectURL.bind(URL); URL.createObjectURL=(o)=>{const u=oc(o); window.__cap={url:u,size:o.size,type:o.type}; return u;}; URL.revokeObjectURL=(u)=>{}; return 'hooked';})()" >/dev/null 2>&1 || true
+              fi
+            fi
+            dump_ui /tmp/ui-done.xml || true
+            if ! tap_text exact /tmp/ui-done.xml "$SAVE_TEXT"; then
+              [ -z "$CDP_URL" ] && cdp_setup || true
+              if [ -n "$CDP_URL" ]; then
+                cdp_eval "(()=>{const b=[...document.querySelectorAll('button,[role=button]')].find(x=>x.textContent.trim().startsWith('$SAVE_TEXT')); if(!b) return 'notfound'; b.click(); return 'clicked';})()" >/dev/null 2>&1 || true
+              fi
+            fi
+            sleep 6
+            shot shot-07-after-open.png
+            dump_ui "$EV/ui-after-open.xml"
+            SAVED_OK=0
+            if [ "${TOOL:-merge}" = "merge" ] || [ "${TOOL:-merge}" = "split" ]; then
+              # Merge/Split save via blob downloads, which this
+              # WebView silently drops (no native download listener;
+              # run 52211866040: nothing reached disk). Extract the
+              # result bytes over CDP from the anchor blob URL (three
+              # strategies; diagnostics in cdp-extract-debug.txt);
+              # fall back to watching the save folders if a listener
+              # ever appears in the app.
+              try_decode() {
+                python3 -c "
+          import base64,sys
+          raw=base64.b64decode(open('$1').read().strip())
+          open('pilot-out/$OUT_NAME','wb').write(raw)
+          print(len(raw))
+          " > /tmp/merged-size.txt 2>/dev/null && [ -s "pilot-out/$OUT_NAME" ] || { rm -f "pilot-out/$OUT_NAME"; return 1; }
+                if [ "${TOOL:-merge}" = "split" ]; then
+                  head -c2 "pilot-out/$OUT_NAME" | grep -q '^PK' && return 0
+                else
+                  head -c4 "pilot-out/$OUT_NAME" | grep -q '%PDF' && return 0
+                fi
+                rm -f "pilot-out/$OUT_NAME"
+                return 1
+              }
+              if [ "${TOOL:-merge}" = "split" ]; then
+                OUT_NAME="${FIX_NAME%.pdf}-split.zip"
+              else
+                OUT_NAME=$(cdp_eval "(()=>{const a=document.querySelector('a[download]'); return a ? a.download : '';})()" | tr -d '\r')
+              fi
+              mkdir -p pilot-out
+              { echo "out_name=$OUT_NAME"; echo "diag=$(cdp_eval "(()=>{const a=document.querySelector('a[download]'); const c=window.__cap?('cap:'+window.__cap.size+'|'+window.__cap.type):'nocap'; return a ? (a.download+'|'+a.href.slice(0,42)+'|len='+a.href.length+'|'+c) : ('noanchor|'+c);})()")"; } > "$EV/cdp-extract-debug.txt" 2>&1 || true
+              if [ "${TOOL:-merge}" = "split" ]; then
+                URL_EXPR="window.__cap && window.__cap.url"
+              else
+                URL_EXPR="(document.querySelector('a[download]')||{}).href"
+              fi
+              EXTRACTED=""
+              if [ -n "$OUT_NAME" ]; then
+                cdp_evala "(()=>{const u=(${URL_EXPR}); if(!u) return Promise.resolve(''); return fetch(u).then(r=>r.arrayBuffer()).then(buf=>{const b=new Uint8Array(buf); let s=''; for(let i=0;i<b.length;i+=32768){s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));} return btoa(s);});})()" > /tmp/merged-a.b64 2>/dev/null || true
+                echo "A(fetch+btoa) bytes=$(stat -c%s /tmp/merged-a.b64 2>/dev/null || echo 0) head=$(head -c 120 /tmp/merged-a.b64 2>/dev/null)" >> "$EV/cdp-extract-debug.txt"
+                if try_decode /tmp/merged-a.b64; then EXTRACTED=A; fi
+              fi
+              if [ -z "$EXTRACTED" ] && [ -n "$OUT_NAME" ]; then
+                cdp_evala "(()=>{const u=(${URL_EXPR}); if(!u) return Promise.resolve(''); return fetch(u).then(r=>r.blob()).then(b=>new Promise(res=>{const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]||''); fr.onerror=()=>res(''); fr.readAsDataURL(b);}));})()" > /tmp/merged-b.b64 2>/dev/null || true
+                echo "B(fetch+FileReader) bytes=$(stat -c%s /tmp/merged-b.b64 2>/dev/null || echo 0) head=$(head -c 120 /tmp/merged-b.b64 2>/dev/null)" >> "$EV/cdp-extract-debug.txt"
+                if try_decode /tmp/merged-b.b64; then EXTRACTED=B; fi
+              fi
+              if [ -z "$EXTRACTED" ] && [ -n "$OUT_NAME" ]; then
+                cdp_eval "(()=>{const u=(${URL_EXPR}); if(!u) return 'noanchor'; try{const x=new XMLHttpRequest(); x.open('GET',u,false); x.responseType='arraybuffer'; x.send(null); const b=new Uint8Array(x.response); let s=''; for(let i=0;i<b.length;i+=32768){s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));} return btoa(s);}catch(e){return 'ERR:'+e.message;}})()" > /tmp/merged-c.b64 2>/dev/null || true
+                echo "C(syncXHR) bytes=$(stat -c%s /tmp/merged-c.b64 2>/dev/null || echo 0) head=$(head -c 120 /tmp/merged-c.b64 2>/dev/null)" >> "$EV/cdp-extract-debug.txt"
+                if try_decode /tmp/merged-c.b64; then EXTRACTED=C; fi
+              fi
+              if [ -n "$EXTRACTED" ]; then
+                SAVED_OK=1
+                if [ "${TOOL:-merge}" = "split" ]; then cp "pilot-out/$OUT_NAME" "$EV/output.zip"; else cp "pilot-out/$OUT_NAME" "$EV/output.pdf"; fi
+                record "merge-save-path | INFO | blob-anchor download no-op on native; bytes via CDP method $EXTRACTED ($(cat /tmp/merged-size.txt) bytes)"
+              else
+                LS_PAT='-merged[.]pdf$'; [ "${TOOL:-merge}" = "split" ] && LS_PAT='-split[.]zip$'
+                for i in $(seq 1 6); do
+                  OUT_NAME=$(adb shell "ls -1 /sdcard/Documents/FileBound /sdcard/Android/data/com.filebound.app/files/FileBound /sdcard/Download 2>/dev/null | grep -E -- $LS_PAT | head -1" | tr -d '\r')
+                  [ -n "$OUT_NAME" ] && { SAVED_OK=1; break; }
+                  sleep 5
+                done
+              fi
+            fi
+            if [ "${TOOL:-compress}" = "compress" ]; then
+              # Compress OPEN raises the system share sheet; BACK dismisses it.
+              adb shell input keyevent 4 >/dev/null 2>&1 || true
+            fi
+            if [ "$SAVED_OK" != "1" ]; then
+            for i in $(seq 1 12); do
+              if [ -n "$CDP_URL" ] && cdp_eval "document.body.innerText" > /tmp/ui-saved.txt 2>/dev/null && grep -q "Saved to" /tmp/ui-saved.txt 2>/dev/null; then
+                SAVED_OK=1
+                cp /tmp/ui-saved.txt "$EV/ui-saved.txt"
+                break
+              fi
+              dump_ui /tmp/ui-saved.xml || true
+              if grep -q "Saved to" /tmp/ui-saved.xml 2>/dev/null; then
+                SAVED_OK=1
+                cp /tmp/ui-saved.xml "$EV/ui-saved.xml"
+                break
+              fi
+              [ "$i" = "4" ] && adb shell input keyevent 4 >/dev/null 2>&1
+              sleep 5
+            done
+            fi
+            if [ "$SAVED_OK" = "1" ]; then
+              if [ -z "$OUT_NAME" ]; then
+              OUT_NAME=$(python3 -c "
+          import re,sys,os
+          _f='/tmp/ui-saved.xml' if os.path.exists('/tmp/ui-saved.xml') and 'Saved to' in open('/tmp/ui-saved.xml',encoding='utf-8',errors='ignore').read() else '/tmp/ui-saved.txt'
+          x=open(_f,encoding='utf-8',errors='ignore').read()
+          m=re.search(r'Saved (?:to Documents/FileBound|in app storage \([^)]*\)) as ([^\"<\n]+)', x)
+          print(m.group(1).strip() if m else '')
+          ")
+              fi
+              record "save-open | PASS | app reported saved as '$OUT_NAME'"
+            else
+              record "save-open | FAIL | no save confirmation after $SAVE_TEXT + share-sheet dismiss (see shot-07-after-open.png)"
+            fi
+            shot shot-08-after-save.png
+          else
+            record "save-open | NOT TESTED | skipped: tool run did not complete"
+          fi
+
+          # ---------- retrieve + validate output ----------
+          if [ -n "$OUT_NAME" ]; then
+            PULLED=""
+            [ -f "pilot-out/$OUT_NAME" ] && PULLED="pilot-out/$OUT_NAME"
+            for d in "/sdcard/Documents/FileBound" "/sdcard/Android/data/com.filebound.app/files/FileBound" "/sdcard/Download"; do
+              if adb pull "$d/$OUT_NAME" "pilot-out/$OUT_NAME" >/dev/null 2>&1; then PULLED="pilot-out/$OUT_NAME"; break; fi
+            done
+            if [ -z "$PULLED" ]; then
+              adb shell "ls -lt /sdcard/Documents/FileBound/ /sdcard/Android/data/com.filebound.app/files/FileBound/ 2>/dev/null" > "$EV/device-output-dirs.txt" 2>&1 || true
+              record "output-retrieve | BLOCKED | '$OUT_NAME' found in neither Documents/FileBound nor app External (see device-output-dirs.txt)"
+            else
+              OUT_EVIDENCE="output.pdf"; [ "${TOOL:-merge}" = "split" ] && OUT_EVIDENCE="output.zip"
+              cp "$PULLED" "$EV/$OUT_EVIDENCE"
+              cat > validate.mjs <<'JS'
+          import fs from 'node:fs';
+          let lib;
+          try { lib = await import('@cantoo/pdf-lib'); } catch { lib = await import('pdf-lib'); }
+          for (const p of process.argv.slice(2)) {
+            const doc = await lib.PDFDocument.load(fs.readFileSync(p));
+            console.log(JSON.stringify({ file: p, pages: doc.getPageCount(), encrypted: Boolean(doc.isEncrypted), bytes: fs.statSync(p).size }));
+          }
+          JS
+              if [ "${TOOL:-merge}" = "split" ]; then
+                node validate.mjs "$FIX_SRC" > "$EV/pdf-validation.json" 2>&1 || echo '{"error":"validation script failed"}' > "$EV/pdf-validation.json"
+              elif [ "${TOOL:-merge}" = "merge" ]; then
+                node validate.mjs "$FIX_SRC" "$SECONDARY_SRC" "$PULLED" > "$EV/pdf-validation.json" 2>&1 || echo '{"error":"validation script failed"}' > "$EV/pdf-validation.json"
+              else
+                node validate.mjs "$FIX_SRC" "$PULLED" > "$EV/pdf-validation.json" 2>&1 || echo '{"error":"validation script failed"}' > "$EV/pdf-validation.json"
+              fi
+              OUT_SHA=$(sha256sum "$PULLED" | cut -d' ' -f1)
+              record "output-retrieve | PASS | pulled $OUT_NAME ($(stat -c%s "$PULLED") bytes, sha256=$OUT_SHA, identical_to_fixture=$([ "$OUT_SHA" = "$FIX_SHA" ] && echo yes || echo no)); validation: $(cat "$EV/pdf-validation.json")"
+            fi
+          else
+            record "output-retrieve | NOT TESTED | skipped: no saved output name"
+          fi
+
+          # ---------- size / count verdict ----------
+          if [ "${TOOL:-merge}" = "split" ]; then
+            if [ -f "$EV/output.zip" ]; then
+              record "split-count | $(python3 -c "
+          import zipfile,json,re
+          try:
+              z=zipfile.ZipFile('pilot-out/$OUT_NAME')
+              names=[n for n in z.namelist() if n.endswith('.pdf')]
+              pages=[]
+              for n in names:
+                  m=re.search(rb'/Count\s+(\d+)', z.read(n))
+                  pages.append(int(m.group(1)) if m else -1)
+              inp=json.loads(open('$EV/pdf-validation.json').readline())
+              ok=len(names)>=1 and all(p>0 for p in pages) and sum(pages)==inp['pages']
+              print(('PASS' if ok else 'FAIL')+' | entries=%d pages=%s in=%d out=%d'%(len(names),pages,inp['pages'],sum(pages)))
+          except Exception as e:
+              print('BLOCKED | '+str(e)[:100])
+          ")"
+            else
+              record "split-count | NOT TESTED | skipped: no retrieved output"
+            fi
+          elif [ "${TOOL:-merge}" = "merge" ]; then
+            if [ -f "$EV/output.pdf" ]; then
+              record "merge-count | $(python3 -c "
+          import json
+          try:
+              lines=[json.loads(l) for l in open('$EV/pdf-validation.json') if l.strip().startswith('{')]
+              if len(lines)>=3:
+                  ok=lines[0]['pages']+lines[1]['pages']==lines[2]['pages']
+                  print(('PASS' if ok else 'FAIL')+' | in=%d+%d out=%d pages'%(lines[0]['pages'],lines[1]['pages'],lines[2]['pages']))
+              else:
+                  print('BLOCKED | validation lines<3')
+          except Exception as e:
+              print('BLOCKED | '+str(e)[:80])
+          ")"
+            else
+              record "merge-count | NOT TESTED | skipped: no retrieved output"
+            fi
+          elif [ -n "$OUT_NAME" ] && [ -f "$EV/output.pdf" ]; then
+            IN_BYTES=$(stat -c%s "$FIX_SRC")
+            OUT_BYTES=$(stat -c%s "$EV/output.pdf")
+            if [ "$OUT_BYTES" -lt "$IN_BYTES" ]; then
+              record "shrink | PASS | $IN_BYTES -> $OUT_BYTES bytes (-$(( (IN_BYTES - OUT_BYTES) * 100 / IN_BYTES ))%)"
+            else
+              record "shrink | FAIL | output not smaller: $IN_BYTES -> $OUT_BYTES bytes"
+            fi
+          else
+            record "shrink | NOT TESTED | skipped: no retrieved output"
+          fi
+
+          # ---------- original unchanged ----------
+          DEV_SHA2=$(adb shell sha256sum "/sdcard/Download/$FIX_NAME" 2>/dev/null | cut -d' ' -f1 | tr -d '\r')
+          if [ "$DEV_SHA2" = "$FIX_SHA" ]; then
+            record "original-unchanged | PASS | fixture sha256 identical after flow ($DEV_SHA2)"
+          else
+            record "original-unchanged | FAIL | fixture sha256 changed: before=$FIX_SHA after=$DEV_SHA2"
+          fi
+
+          # ---------- logcat + crash scan ----------
+          timeout 120 adb logcat -d > "$EV/logcat-full.txt" 2>/dev/null || true
+          tail -n 3000 "$EV/logcat-full.txt" > "$EV/logcat-tail.txt" 2>/dev/null || true
+          grep -iE "filebound|capacitor|chromium|AndroidRuntime|FATAL|ANR" "$EV/logcat-full.txt" > "$EV/filebound-log.txt" 2>/dev/null || true
+          grep -EA3 -E "FATAL EXCEPTION|ANR in com.filebound|Process com.filebound.app.*has died" "$EV/logcat-full.txt" > "$EV/crash-excerpts.txt" 2>/dev/null || true
+          record "logcat | PASS | logcat-tail.txt + filebound-log.txt captured; FATAL-filebound=$(grep -A3 'FATAL EXCEPTION' "$EV/logcat-full.txt" 2>/dev/null | grep -c 'com.filebound' || true) crash-excerpt-lines=$(wc -l < "$EV/crash-excerpts.txt" 2>/dev/null || true)"
+          rm -f "$EV/logcat-full.txt"
+          adb emu kill >/dev/null 2>&1 || kill "$(cat emulator.pid 2>/dev/null)" 2>/dev/null || true
+          {
+            echo "# FileBound functional pilot — run $GITHUB_RUN_ID"
+            echo ""
+            echo "- commit: $(git rev-parse HEAD)"
+            echo "- emulator: Android API $API_LEVEL x86_64 (pixel_4, KVM)"
+            echo "- fixture: $FIX_NAME ($FIX_SRC, sha256 $FIX_SHA)"
+            echo "- output validation: $(cat "$EV/pdf-validation.json" 2>/dev/null || echo none)"
+            echo ""
+            cat functional-report.txt
+          } > "$EV/SUMMARY.md"
+          cat "$EV/SUMMARY.md"
+        env:
+          BUILD_OK: ${{ steps.build.outcome == 'success' && '1' || '0' }}
+          FIXTURE_KEY: ${{ inputs.fixture }}
+          COMPRESS_MODE: ${{ inputs.mode }}
+          TARGET_KB: ${{ inputs.target_kb }}
+          TOOL: ${{ inputs.tool }}
+
+      - name: Upload evidence artifact (7-day retention)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: filebound-functional-evidence
+          path: |
+            pilot-evidence/
+            functional-report.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Publish evidence to append-only branch
+        if: ${{ always() }}
+        run: |
+          set -uo pipefail
+          STAGE=$(mktemp -d)
+          cp -f pilot-evidence/* "$STAGE"/ 2>/dev/null || true
+          cp -f functional-report.txt "$STAGE"/ 2>/dev/null || true
+          if [ ! -f "$STAGE/SUMMARY.md" ]; then
+            echo "driver-step | BLOCKED | drive step did not complete cleanly (timeout/cancel/failure); fallback summary generated at publish" >> functional-report.txt
+            cp -f functional-report.txt "$STAGE"/ 2>/dev/null || true
+            {
+              echo "# FileBound functional pilot — run $GITHUB_RUN_ID"
+              echo ""
+              echo "The drive step did not finish writing SUMMARY.md (see job log). Partial report:"
+              echo ""
+              cat "$STAGE/functional-report.txt" 2>/dev/null
+            } > "$STAGE/SUMMARY.md"
+          fi
+          # Build steps dirty tracked files; discard the runner working
+          # tree before switching branches (evidence is safe in $STAGE).
+          git reset --hard HEAD >/dev/null 2>&1 || true
+          git clean -fdx >/dev/null 2>&1 || true
+          git config user.email "actions@github.com"
+          git config user.name "github-actions"
+          RUN_DIR="functional/run-${GITHUB_RUN_ID}"
+          if git ls-remote --exit-code --heads origin "$EVIDENCE_BRANCH" >/dev/null 2>&1; then
+            git fetch origin "+refs/heads/${EVIDENCE_BRANCH}:refs/remotes/origin/${EVIDENCE_BRANCH}"
+            git checkout -B evidence-publish "refs/remotes/origin/${EVIDENCE_BRANCH}"
+            echo "publishing on top of existing $EVIDENCE_BRANCH; previous evidence preserved"
+          else
+            git checkout --orphan evidence-publish
+            git rm -rf . >/dev/null 2>&1 || true
+            echo "creating orphan evidence branch $EVIDENCE_BRANCH"
+          fi
+          mkdir -p "$RUN_DIR"
+          cp -f "$STAGE"/* "$RUN_DIR"/ 2>/dev/null || true
+          ls -la "$RUN_DIR" | head -n 60 || true
+          git add "$RUN_DIR"
+          git -c core.quotepath=false commit -m "FileBound functional evidence — run ${GITHUB_RUN_ID} (compress pilot, API ${API_LEVEL})" || echo "nothing to commit"
+          git push origin "HEAD:${EVIDENCE_BRANCH}"
+          echo "evidence: https://github.com/${GITHUB_REPOSITORY}/tree/${EVIDENCE_BRANCH}/${RUN_DIR}"
+
+      - name: Conclusion gate
+        if: ${{ always() }}
+        run: |
+          # The publish step discards the runner tree (git reset/clean)
+          # before checking out the evidence branch, so the workspace-root
+          # report may be gone by now — read the published copy first.
+          REPORT=""
+          for p in "functional/run-${GITHUB_RUN_ID}/functional-report.txt" "functional-report.txt"; do
+            if [ -f "$p" ]; then REPORT="$p"; break; fi
+          done
+          if [ -z "$REPORT" ]; then
+            echo "::error title=Functional report missing::No functional-report.txt in workspace or published evidence for this run"
+            exit 1
+          fi
+          cat "$REPORT"
+          if grep -qE "\| (FAIL|BLOCKED) \|" "$REPORT"; then
+            echo "::error title=Functional pilot not clean::One or more stages FAIL/BLOCKED — see functional-report.txt in evidence"
+            exit 1
+          fi
+          echo "All stages PASS"

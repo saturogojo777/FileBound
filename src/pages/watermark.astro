@@ -1,0 +1,11 @@
+---
+import ToolShell from '../components/ToolShell.astro';
+import { tools } from '../data/tools';
+import WatermarkTool from '../components/tools/WatermarkTool';
+
+const tool = tools.find((t) => t.slug === 'watermark')!;
+---
+
+<ToolShell tool={tool}>
+  <WatermarkTool client:visible />
+</ToolShell>

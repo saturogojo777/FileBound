@@ -1,0 +1,6 @@
+# Long-form plan documents are hand-authored; don't reflow them.
+PLAN.md
+COMPETITIVE-STRATEGY.md
+# Generated copies (cap sync output + design exploration artifacts)
+android/app/src/main/assets/
+design/
