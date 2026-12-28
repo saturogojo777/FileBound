@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.filebound.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.filebound.app/.MainActivity
+TotalTime: 2171
+WaitTime: 2195
+Complete
