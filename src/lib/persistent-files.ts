@@ -85,6 +85,17 @@ function newId(): string {
   return `f${Date.now().toString(36)}-${counter}`;
 }
 
+let lastTimestamp = 0;
+/**
+ * Strictly increasing timestamps: several files saved within the same
+ * millisecond must still order (and evict) by insertion sequence.
+ */
+function nextTimestamp(): number {
+  const now = Date.now();
+  lastTimestamp = now > lastTimestamp ? now : lastTimestamp + 1;
+  return lastTimestamp;
+}
+
 function guessType(name: string, fallback?: string): string {
   if (fallback) return fallback;
   const lower = name.toLowerCase();
@@ -188,7 +199,7 @@ export async function addPersistentFile(
       name: input.name,
       type: guessType(input.name, input.type ?? blob.type),
       size: blob.size,
-      createdAt: Date.now(),
+      createdAt: nextTimestamp(),
       tool: input.tool ?? 'unknown',
     };
     if (isNative()) {
