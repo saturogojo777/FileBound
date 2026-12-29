@@ -25,7 +25,7 @@
     "privacy:check": "node scripts/privacy-check.mjs"
   },
   "dependencies": {
-    "@astrojs/react": "^5.0.7",
+    "@astrojs/react": "^7.1.11",
     "@astrojs/sitemap": "^3.7.8",
     "@cantoo/pdf-lib": "^2.11.1",
     "@capacitor/android": "^7.6.11",
@@ -40,7 +40,7 @@
     "@jspawn/ghostscript-wasm": "^0.0.2",
     "@neslinesli93/qpdf-wasm": "^0.3.1",
     "@tanstack/react-virtual": "^3.15.5",
-    "astro": "^6.4.8",
+    "astro": "^7.5.4",
     "idb": "^8.0.4",
     "jszip": "^3.10.2",
     "pdfjs-dist": "^6.5.438",
