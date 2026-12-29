@@ -13,6 +13,7 @@ import {
   toFriendlyError,
   pickSmaller,
   repackLossless,
+  defaultTargetBytes,
 } from '../../lib';
 import type { GsQuality, RungInfo, SmallerResult, TargetAttempt } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
@@ -90,6 +91,8 @@ export default function CompressTool() {
   const [targetValue, setTargetValue] = useState('10');
   const [targetUnit, setTargetUnit] = useState<'MB' | 'KB'>('MB');
   const cancelledRef = useRef(false);
+  /** True once the user edits the target fields (default then stops tracking file size). */
+  const targetTouchedRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [runPhase, setRunPhase] = useState<'idle' | 'working' | 'done' | 'error'>('idle');
   const [runId, setRunId] = useState(0);
@@ -117,6 +120,7 @@ export default function CompressTool() {
         onAttempt?: (a: TargetAttempt) => void;
         onPage?: (page: number, total: number | null) => void;
         onRung?: (r: RungInfo) => void;
+        onSample?: (info: { samplePages: number; totalPages: number | null }) => void;
       }
     >(),
   );
@@ -124,7 +128,8 @@ export default function CompressTool() {
   const totalBytes = entries.reduce((s, e) => s + e.size, 0);
   const compressible = entries.filter((e) => !e.error && !e.needsPassword);
   const skippedLocked = entries.filter((e) => e.needsPassword).length;
-  const doneCount = Object.keys(results).length;
+  /** Results that actually produced a new file (unchanged originals excluded). */
+  const savableCount = Object.values(results).filter((r) => r.picked.engine !== 'original').length;
   const parsedTarget = Number.parseFloat(targetValue);
   const targetBytes =
     Number.isFinite(parsedTarget) && parsedTarget > 0
@@ -143,7 +148,8 @@ export default function CompressTool() {
       worker.onmessage = (
         event: MessageEvent<{
           id: string;
-          type?: 'attempt' | 'result' | 'error' | 'page' | 'rung';
+          type?: 'attempt' | 'result' | 'error' | 'page' | 'rung' | 'sample';
+          samplePages?: number;
           result?: ArrayBuffer;
           error?: string;
           label?: string;
@@ -162,6 +168,7 @@ export default function CompressTool() {
         const {
           id,
           type,
+          samplePages,
           result,
           error: msg,
           label,
@@ -180,6 +187,10 @@ export default function CompressTool() {
         if (!pending) return;
         if (type === 'attempt') {
           pending.onAttempt?.({ label: label ?? '', size: size ?? 0, dpi: dpi ?? 0 });
+          return;
+        }
+        if (type === 'sample') {
+          pending.onSample?.({ samplePages: samplePages ?? 0, totalPages: total ?? null });
           return;
         }
         if (type === 'page') {
@@ -228,13 +239,14 @@ export default function CompressTool() {
     onAttempt?: (a: TargetAttempt) => void,
     onPage?: (page: number, total: number | null) => void,
     onRung?: (r: RungInfo) => void,
+    onSample?: (info: { samplePages: number; totalPages: number | null }) => void,
   ): Promise<WorkerOutcome> => {
     const worker = getWorker();
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     // Transfer a copy: the caller's buffer must stay alive for download.
     const copy = entry.bytes.slice(0);
     const promise = new Promise<WorkerOutcome>((resolve, reject) => {
-      pendingRef.current.set(id, { resolve, reject, onAttempt, onPage, onRung });
+      pendingRef.current.set(id, { resolve, reject, onAttempt, onPage, onRung, onSample });
     });
     worker.postMessage({ id, ...request, pdfData: copy.buffer, totalPages: entry.pageCount }, [
       copy.buffer as ArrayBuffer,
@@ -260,26 +272,34 @@ export default function CompressTool() {
     };
   }, []);
 
+  /** Until the user edits the target fields, the default target tracks half the input size. */
+  const syncDefaultTarget = (list: PdfEntry[]) => {
+    if (targetTouchedRef.current) return;
+    const usable = list.filter((e) => !e.error && !e.needsPassword);
+    if (usable.length === 0) return;
+    const total = usable.reduce((s, e) => s + e.size, 0);
+    const bytes = defaultTargetBytes(total, usable.length);
+    if (bytes >= 512 * 1024) {
+      setTargetUnit('MB');
+      setTargetValue((bytes / (1024 * 1024)).toFixed(1));
+    } else {
+      setTargetUnit('KB');
+      setTargetValue(String(Math.max(1, Math.round(bytes / 1024))));
+    }
+  };
+
   const onFiles = async (files: File[]) => {
     setError(null);
     setResults({});
     const made = await Promise.all(files.map((f) => makePdfEntry(f)));
-    if (entries.length === 0 && made.length > 0) {
-      // Sensible starting unit: KB for small files, MB for big ones.
-      const total = made.reduce((sum, e) => sum + e.size, 0);
-      if (total < 5 * 1024 * 1024) {
-        setTargetUnit('KB');
-        setTargetValue('500');
-      } else {
-        setTargetUnit('MB');
-        setTargetValue('10');
-      }
-    }
+    syncDefaultTarget([...entries, ...made]);
     setEntries((prev) => [...prev, ...made]);
   };
 
   const remove = (id: string) => {
-    setEntries((prev) => prev.filter((e) => e.id !== id));
+    const next = entries.filter((e) => e.id !== id);
+    setEntries(next);
+    syncDefaultTarget(next);
     setResults((prev) => {
       const next = { ...prev };
       delete next[id];
@@ -372,6 +392,12 @@ export default function CompressTool() {
             .join(' · ');
           push();
         };
+        const onSample = (info: { samplePages: number; totalPages: number | null }) => {
+          prog.label = 'Estimating from sample pages…';
+          prog.fraction = null;
+          prog.detail = info.totalPages ? `${info.samplePages} of ${info.totalPages} pages` : null;
+          push();
+        };
         const finishing = () => {
           prog.label = 'Finishing…';
           prog.fraction = null;
@@ -387,6 +413,7 @@ export default function CompressTool() {
             onAttempt,
             onPage,
             onRung,
+            onSample,
           );
           finishing();
           const picked: SmallerResult = {
@@ -503,6 +530,9 @@ export default function CompressTool() {
     const files = entries
       .map((e) => results[e.id])
       .filter((r): r is FileResult => Boolean(r))
+      // Unchanged originals are excluded — zipping them would only add
+      // duplicate copies of files the user already has.
+      .filter((r) => r.picked.engine !== 'original')
       .map((r) => ({ name: r.outName, bytes: r.picked.bytes }));
     if (files.length === 0) return;
     const zip = await zipFiles(files);
@@ -567,15 +597,19 @@ export default function CompressTool() {
                             ? `Target reached · ${ENGINE_LABEL[r.picked.engine]}`
                             : ENGINE_LABEL[r.picked.engine]}
                       </span>
-                      <button
-                        type="button"
-                        className={btnGhost}
-                        onClick={() =>
-                          downloadBytes(r.picked.bytes, r.outName, 'application/pdf', 'compress')
-                        }
-                      >
-                        ↓ Download
-                      </button>
+                      {/* Unchanged results get no save action: saving would only
+                          write a second copy of the identical file (" (2).pdf"). */}
+                      {r.picked.engine !== 'original' && (
+                        <button
+                          type="button"
+                          className={btnGhost}
+                          onClick={() =>
+                            downloadBytes(r.picked.bytes, r.outName, 'application/pdf', 'compress')
+                          }
+                        >
+                          ↓ Download
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -628,7 +662,10 @@ export default function CompressTool() {
                       className={`${inputClass} min-w-0 flex-1 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
                       value={targetValue}
                       disabled={busy}
-                      onChange={(e) => setTargetValue(e.target.value)}
+                      onChange={(e) => {
+                        targetTouchedRef.current = true;
+                        setTargetValue(e.target.value);
+                      }}
                       placeholder="10"
                     />
                     <select
@@ -636,7 +673,10 @@ export default function CompressTool() {
                       value={targetUnit}
                       disabled={busy}
                       aria-label="Target unit"
-                      onChange={(e) => setTargetUnit(e.target.value === 'KB' ? 'KB' : 'MB')}
+                      onChange={(e) => {
+                        targetTouchedRef.current = true;
+                        setTargetUnit(e.target.value === 'KB' ? 'KB' : 'MB');
+                      }}
                     >
                       <option value="MB">MB</option>
                       <option value="KB">KB</option>
@@ -644,7 +684,8 @@ export default function CompressTool() {
                   </div>
                   <p className={hintClass}>
                     FileBound tries progressively lower image resolutions until the file fits — or
-                    tells you the smallest size it can reach.
+                    tells you the smallest size it can reach. The default target is half the
+                    original size; you can change it above.
                     {targetBytes !== null && (
                       <>
                         {' '}
@@ -719,7 +760,7 @@ export default function CompressTool() {
               >
                 Compress
               </button>
-              {doneCount >= 2 && !busy && (
+              {savableCount >= 2 && !busy && (
                 <button type="button" className={btnGhost} onClick={() => void downloadAllZip()}>
                   ↓ Download all (.zip)
                 </button>
@@ -753,7 +794,7 @@ export default function CompressTool() {
           heading={entries.length === 1 ? 'Compression complete' : 'All done'}
           footer={
             <>
-              {doneCount >= 2 && (
+              {savableCount >= 2 && (
                 <button type="button" className={btnGhost} onClick={() => void downloadAllZip()}>
                   ↓ Download all (.zip)
                 </button>
@@ -812,24 +853,29 @@ export default function CompressTool() {
                         <Notice tone="warn">{SCANNED_WARNING_TEXT}</Notice>
                       </div>
                     )}
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      className={btnPrimary}
-                      disabled={savingId === r.entryId}
-                      onClick={() => void openResult(r)}
-                    >
-                      {savingId === r.entryId ? 'Saving…' : 'Open'}
-                    </button>
-                    <button
-                      type="button"
-                      className={btnGhost}
-                      disabled={savingId === r.entryId}
-                      onClick={() => void shareResult(r)}
-                    >
-                      {savingId === r.entryId ? 'Saving…' : 'Share'}
-                    </button>
-                  </div>
+                  {/* Unchanged files: nothing new to save — offering Open/Share
+                      here would write a duplicate copy (" (2).pdf") of the
+                      original. The text above already says so plainly. */}
+                  {!unchanged && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className={btnPrimary}
+                        disabled={savingId === r.entryId}
+                        onClick={() => void openResult(r)}
+                      >
+                        {savingId === r.entryId ? 'Saving…' : 'Open'}
+                      </button>
+                      <button
+                        type="button"
+                        className={btnGhost}
+                        disabled={savingId === r.entryId}
+                        onClick={() => void shareResult(r)}
+                      >
+                        {savingId === r.entryId ? 'Saving…' : 'Share'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}

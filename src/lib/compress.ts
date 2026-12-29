@@ -74,6 +74,62 @@ export function effectiveDpi(variant: GsVariant): number {
   return variant.kind === 'preset' ? GS_QUALITY_INFO[variant.quality].dpi : variant.dpi;
 }
 
+/**
+ * Sample-based rung selection (target mode, large documents only).
+ * Walking the whole ladder on a 300-page file means up to seven full
+ * Ghostscript passes; instead, ≤5 evenly-spaced pages are compressed
+ * at every rung (cheap), the sizes are scaled to the full document,
+ * and the real run starts at the first rung predicted to fit. If the
+ * prediction undershoots, the walk simply continues down the ladder.
+ */
+export const SAMPLE_MAX_PAGES = 5;
+/** Sampling only pays off above this many pages; smaller docs walk directly. */
+export const SAMPLE_MIN_TOTAL_PAGES = 8;
+
+/** Evenly-spaced sample indices (includes first and last page), ascending. */
+export function pickSamplePages(pageCount: number, maxSample = SAMPLE_MAX_PAGES): number[] {
+  if (pageCount <= 0) return [];
+  if (pageCount <= maxSample) return Array.from({ length: pageCount }, (_, i) => i);
+  const picks = new Set<number>();
+  for (let i = 0; i < maxSample; i++) {
+    picks.add(Math.round((i * (pageCount - 1)) / (maxSample - 1)));
+  }
+  return [...picks].sort((a, b) => a - b);
+}
+
+/**
+ * Scale a sample output size up to the full document. Linear in pages
+ * (embedded images dominate); the sample's fixed overhead is scaled
+ * too, which errs slightly conservative — a safe direction here.
+ */
+export function estimateFullSize(
+  sampleBytes: number,
+  samplePages: number,
+  totalPages: number,
+): number {
+  if (samplePages <= 0 || totalPages <= 0 || sampleBytes <= 0) return Number.POSITIVE_INFINITY;
+  return Math.ceil((sampleBytes / samplePages) * totalPages);
+}
+
+/**
+ * First rung whose estimate fits the target; if none fits, the last
+ * (smallest) rung — starting there avoids burning full passes on
+ * rungs already known to overshoot.
+ */
+export function chooseRungIndex(estimates: number[], targetBytes: number): number {
+  const fit = estimates.findIndex((e) => e <= targetBytes);
+  return fit === -1 ? estimates.length - 1 : fit;
+}
+
+/**
+ * Default target for target-size mode: half the input size. For a
+ * batch (the target applies per file) this is half the average file.
+ */
+export function defaultTargetBytes(totalBytes: number, fileCount: number): number {
+  const count = Math.max(1, fileCount);
+  return Math.max(1, Math.floor(totalBytes / (2 * count)));
+}
+
 /** Shown on the processing and success screens for scanned documents
  * once the ladder reaches the Screen rung or below. */
 export const SCANNED_WARNING_TEXT =
@@ -245,6 +301,15 @@ export async function repackLossless(bytes: Uint8Array): Promise<Uint8Array> {
   return doc.save({ useObjectStreams: true });
 }
 
+/** Tiny PDF holding only the sampled pages, for rung estimation. */
+async function buildSamplePdf(bytes: Uint8Array, indices: number[]): Promise<Uint8Array> {
+  const src = await loadPdf(bytes);
+  const doc = await PDFDocument.create();
+  const pages = await doc.copyPages(src, indices);
+  for (const page of pages) doc.addPage(page);
+  return doc.save();
+}
+
 export interface SmallerResult {
   bytes: Uint8Array;
   engine: 'original' | 'ghostscript' | 'repack';
@@ -311,8 +376,9 @@ export interface RungInfo {
  * Compress toward a target byte size: walk the ladder (ladderFor —
  * the image-only ladder for scanned documents, the standard ladder
  * otherwise) from best quality down, in order, stopping at the first
- * rung that fits. The ladder never jumps: every rung is attempted in
- * sequence until one fits or the ladder is exhausted. If no rung fits,
+ * rung that fits. The walk never skips a rung (the image-only ladder
+ * for large documents instead picks its starting rung by estimating
+ * ≤5 sample pages first — see pickSamplePages). If no rung fits,
  * the smallest result (vs the lossless repack and the original, via
  * pickSmaller) is returned with `reached: false` so the UI can say so
  * plainly. The engine is initialised once and reused across rungs.
@@ -327,6 +393,8 @@ export async function compressToTarget(
     onAttempt?: (attempt: TargetAttempt) => void;
     onPage?: (page: number) => void;
     onRung?: (rung: RungInfo) => void;
+    /** Fires once when a large document's estimation sample starts. */
+    onSample?: (info: { samplePages: number; totalPages: number }) => void;
     isCancelled?: () => boolean;
   } = {},
 ): Promise<TargetResult> {
@@ -353,9 +421,36 @@ export async function compressToTarget(
     );
   }
   const ladder = ladderFor(probe.isImageOnly);
+
+  // Large documents: estimate every rung on a ≤5-page sample first and
+  // start the real walk at the predicted rung, instead of paying for
+  // up to seven full-document passes. Small documents skip sampling
+  // and walk from the top exactly as before.
+  let startIndex = 0;
+  if (probe.pageCount !== null && probe.pageCount > SAMPLE_MIN_TOTAL_PAGES) {
+    const picks = pickSamplePages(probe.pageCount);
+    opts.onSample?.({ samplePages: picks.length, totalPages: probe.pageCount });
+    try {
+      const sample = await buildSamplePdf(bytes, picks);
+      const estimates: number[] = [];
+      for (const variant of ladder) {
+        if (opts.isCancelled?.()) {
+          throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+        }
+        const out = await runGhostscriptWithModule(gs, sample, variant, picks.length, {});
+        estimates.push(estimateFullSize(out.byteLength, picks.length, probe.pageCount));
+      }
+      startIndex = chooseRungIndex(estimates, targetBytes);
+    } catch (err) {
+      if (err instanceof FileBoundError && err.code === 'CANCELLED') throw err;
+      // Sampling is best-effort: any failure falls back to the full walk.
+      startIndex = 0;
+    }
+  }
+
   const attempts: TargetAttempt[] = [];
   const candidates: { bytes: Uint8Array; engine: SmallerResult['engine'] }[] = [];
-  let nextIndex = 0;
+  let nextIndex = startIndex;
   while (nextIndex < ladder.length) {
     const index = nextIndex;
     const variant = ladder[index];

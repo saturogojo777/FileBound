@@ -23,6 +23,11 @@ import {
   deleteNativeFile,
   shareNativeFile,
 } from '../../ui/save';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { thumbnailQueue } from '../../lib/thumbnail-queue';
+import type { ThumbnailEntry } from '../../lib/thumbnail-queue';
+import { renderPageThumbnail } from '../../ui/render';
+import { Filesystem } from '@capacitor/filesystem';
 
 const isNativeApp = (): boolean => Capacitor.isNativePlatform();
 
@@ -402,6 +407,53 @@ function FileBadge({ file, className }: { file: SavedFile; className?: string })
   );
 }
 
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+/** Bytes for a Files row, from whichever store owns the file. */
+async function loadFileBytes(file: SavedFile): Promise<Uint8Array> {
+  if (file.blob) return new Uint8Array(await file.blob.arrayBuffer());
+  if (file.persistent) {
+    const blob = await getPersistentBlob(file.id);
+    if (blob) return new Uint8Array(await blob.arrayBuffer());
+    throw new Error('vault copy missing');
+  }
+  if (file.native?.uri) {
+    const res = await Filesystem.readFile({ path: file.native.uri });
+    const data = res.data;
+    if (typeof data === 'string') return base64ToBytes(data);
+    if (data instanceof Blob) return new Uint8Array(await data.arrayBuffer());
+    return new Uint8Array(data as Uint8Array);
+  }
+  throw new Error('no bytes available');
+}
+
+/**
+ * First-page thumbnail for a Files row (BUG-08): requested through the
+ * shared queue as the row scrolls into view; undefined state renders
+ * the skeleton, ready renders the image, error falls back to the badge.
+ */
+function usePdfThumbnail(file: SavedFile): ThumbnailEntry | undefined {
+  const isPdf = file.type.includes('pdf') || file.name.toLowerCase().endsWith('.pdf');
+  const [entry, setEntry] = useState<ThumbnailEntry | undefined>(() => thumbnailQueue.get(file.id));
+  useEffect(() => {
+    if (!isPdf) return;
+    const sync = () => setEntry(thumbnailQueue.get(file.id));
+    sync();
+    const unsubscribe = thumbnailQueue.subscribe(sync);
+    thumbnailQueue.request(file.id, async () => {
+      const bytes = await loadFileBytes(file);
+      return renderPageThumbnail(bytes, 1, { targetWidth: 144 });
+    });
+    return unsubscribe;
+  }, [file, isPdf]);
+  return isPdf ? entry : undefined;
+}
+
 /* --------------------------- shared bits --------------------------- */
 
 function PrivacyPill({}) {
@@ -653,6 +705,68 @@ interface FilesProps {
   onBrowseTools: () => void;
 }
 
+function FileRow({
+  file,
+  isFirst,
+  onDownload,
+  onRemove,
+}: {
+  file: SavedFile;
+  isFirst: boolean;
+  onDownload: (file: SavedFile) => void;
+  onRemove: (id: string) => void;
+}) {
+  const t = STR;
+  const thumb = usePdfThumbnail(file);
+  return (
+    <div
+      className={`flex items-center gap-3 rounded-2xl border p-3.5 transition-colors ${
+        isFirst ? 'border-accent/40 bg-accent-tint' : 'border-rule bg-card'
+      }`}
+    >
+      {thumb?.state === 'ready' && thumb.url ? (
+        <span
+          className="h-12 w-10 shrink-0 overflow-hidden rounded-lg border border-rule bg-white"
+          aria-hidden="true"
+        >
+          <img src={thumb.url} alt="" className="h-full w-full object-cover object-top" />
+        </span>
+      ) : thumb && thumb.state !== 'error' ? (
+        <span
+          className="h-12 w-10 shrink-0 animate-pulse rounded-lg bg-rule/60"
+          aria-hidden="true"
+        />
+      ) : (
+        <FileBadge file={file} />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-semibold text-ink" title={file.name}>
+          {file.name}
+        </p>
+        <p className="text-[13px] text-muted">
+          {formatFileSize(file.size)} · {timeAgo(file.createdAt)}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onDownload(file)}
+        aria-label={t.downloadAgain(file.name)}
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-paper shadow-sm transition-all duration-150 hover:bg-accent-deep active:scale-90"
+      >
+        <DownloadIcon className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={() => onRemove(file.id)}
+        aria-label={t.removeAria(file.name)}
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-all duration-150 hover:text-brick active:scale-90"
+      >
+        <TrashIcon className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
 function FilesScreen({
   files,
   totalBytes,
@@ -662,6 +776,17 @@ function FilesScreen({
   onBrowseTools,
 }: FilesProps) {
   const t = STR;
+  // Virtualized Files list (BUG-08): only visible rows mount, so even a
+  // Documents folder with hundreds of saves scrolls smoothly. Rows are
+  // measured dynamically; their thumbnails load through the shared
+  // queue as they enter the viewport.
+  const parentRef = useRef<HTMLDivElement | null>(null);
+  const virtualizer = useVirtualizer({
+    count: files.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 82,
+    overscan: 6,
+  });
   return (
     <div>
       <h1 className="fb-rise font-display text-[34px] leading-[1.05] font-semibold tracking-tight text-ink">
@@ -697,46 +822,31 @@ function FilesScreen({
           </button>
         </div>
       ) : (
-        <div className="mt-6 space-y-2.5">
-          {files.map((file, i) => (
-            <div
-              key={file.id}
-              className={`fb-rise flex items-center gap-3 rounded-2xl border p-3.5 transition-colors ${
-                i === 0 ? 'border-accent/40 bg-accent-tint' : 'border-rule bg-card'
-              }`}
-              style={{ animationDelay: `${i * 50}ms` }}
-            >
-              <FileBadge file={file} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-semibold text-ink" title={file.name}>
-                  {file.name}
-                </p>
-                <p className="text-[13px] text-muted">
-                  {formatFileSize(file.size)} · {timeAgo(file.createdAt)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onDownload(file)}
-                aria-label={t.downloadAgain(file.name)}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-paper shadow-sm transition-all duration-150 hover:bg-accent-deep active:scale-90"
-              >
-                <DownloadIcon className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onRemove(file.id)}
-                aria-label={t.removeAria(file.name)}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition-all duration-150 hover:text-brick active:scale-90"
-              >
-                <TrashIcon className="h-4 w-4" />
-              </button>
+        <div className="mt-6">
+          <div ref={parentRef} className="max-h-[64dvh] overflow-y-auto overscroll-contain">
+            <div className="relative" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+              {virtualizer.getVirtualItems().map((virtualRow) => {
+                const file = files[virtualRow.index];
+                return (
+                  <div
+                    key={virtualRow.key}
+                    data-index={virtualRow.index}
+                    ref={virtualizer.measureElement}
+                    className="absolute top-0 left-0 w-full pb-2.5"
+                    style={{ transform: `translateY(${virtualRow.start}px)` }}
+                  >
+                    <FileRow
+                      file={file}
+                      isFirst={virtualRow.index === 0}
+                      onDownload={onDownload}
+                      onRemove={onRemove}
+                    />
+                  </div>
+                );
+              })}
             </div>
-          ))}
-          <p
-            className="fb-rise px-1 pt-2 text-center text-xs leading-relaxed text-muted"
-            style={{ animationDelay: '200ms' }}
-          >
+          </div>
+          <p className="px-1 pt-2 text-center text-xs leading-relaxed text-muted">
             {nativeSaved ? t.filesDiskNote : t.filesMemoryNote}
           </p>
         </div>

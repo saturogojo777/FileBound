@@ -15,6 +15,7 @@ import {
 } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
 import { downloadBytes, makePdfEntry, unlockEntry, zipFiles } from '../../ui/files';
+import { setKeepScreenOn } from '../../ui/native-chrome';
 import {
   DropArea,
   EntryRow,
@@ -191,6 +192,7 @@ export default function SplitTool() {
     setError(null);
     setParts([]);
     setSingle(null);
+    void setKeepScreenOn(true);
     try {
       const password = entry.password;
       if (mode === 'extract') {
@@ -217,6 +219,7 @@ export default function SplitTool() {
       setError(err);
     } finally {
       setBusy(false);
+      void setKeepScreenOn(false);
     }
   };
 
