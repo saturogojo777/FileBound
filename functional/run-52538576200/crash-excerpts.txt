@@ -1,0 +1,19 @@
+12-29 14:16:59.169  2594  2594 E AndroidRuntime: FATAL EXCEPTION: main
+12-29 14:16:59.169  2594  2594 E AndroidRuntime: PID: 2594
+12-29 14:16:59.169  2594  2594 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-29 14:16:59.169  2594  2594 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
+--
+12-29 14:17:21.337  2764  2764 E AndroidRuntime: FATAL EXCEPTION: main
+12-29 14:17:21.337  2764  2764 E AndroidRuntime: PID: 2764
+12-29 14:17:21.337  2764  2764 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-29 14:17:21.337  2764  2764 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
+--
+12-29 14:17:28.498  2814  2814 E AndroidRuntime: FATAL EXCEPTION: main
+12-29 14:17:28.498  2814  2814 E AndroidRuntime: PID: 2814
+12-29 14:17:28.498  2814  2814 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-29 14:17:28.498  2814  2814 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)
+--
+12-29 14:17:34.694  2857  2857 E AndroidRuntime: FATAL EXCEPTION: main
+12-29 14:17:34.694  2857  2857 E AndroidRuntime: PID: 2857
+12-29 14:17:34.694  2857  2857 E AndroidRuntime: java.lang.NullPointerException: Attempt to invoke virtual method 'java.lang.CharSequence android.view.accessibility.AccessibilityNodeInfo.getContentDescription()' on a null object reference
+12-29 14:17:34.694  2857  2857 E AndroidRuntime: 	at com.android.uiautomator.core.AccessibilityNodeInfoDumper.childNafCheck(AccessibilityNodeInfoDumper.java:296)

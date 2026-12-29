@@ -1,0 +1,5 @@
+out_name=filebound-sample-split.zip
+diag=noanchor|nocap
+A(fetch+btoa) bytes=1 head=
+B(fetch+FileReader) bytes=1 head=
+C(syncXHR) bytes=9 head=noanchor
