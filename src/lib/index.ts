@@ -10,3 +10,5 @@ export * from './compress';
 export * from './ocr';
 export * from './ocr-engine';
 export * from './pdfjs';
+export * from './job-progress';
+export * from './persistent-files';

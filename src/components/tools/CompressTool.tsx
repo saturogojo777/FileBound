@@ -18,6 +18,7 @@ import type { GsQuality, RungInfo, SmallerResult, TargetAttempt } from '../../li
 import type { PdfEntry } from '../../ui/files';
 import { downloadBytes, makePdfEntry, zipFiles } from '../../ui/files';
 import { saveBytesNative, bytesToBase64 } from '../../ui/save';
+import { addPersistentFile } from '../../lib/persistent-files';
 import { setKeepScreenOn } from '../../ui/native-chrome';
 import {
   DropArea,
@@ -25,8 +26,9 @@ import {
   ErrorBox,
   Eyebrow,
   Notice,
-  ProcessingProgress,
+  ProcessingProgressPage,
   ProcessingScreen,
+  ResultSummaryPage,
   SizeNotice,
   btnGhost,
   btnPrimary,
@@ -454,13 +456,14 @@ export default function CompressTool() {
     try {
       if (Capacitor.isNativePlatform()) {
         const saved = await saveBytesNative(bytesToBase64(r.picked.bytes), r.outName);
+        void addPersistentFile({ name: saved.name, bytes: r.picked.bytes, tool: 'compress' });
         setActionNote(
           saved.directory === 'Documents'
             ? `Saved to Documents/FileBound as ${saved.name}`
             : `Saved in app storage (${saved.folderPath}) as ${saved.name}`,
         );
       } else {
-        downloadBytes(r.picked.bytes, r.outName);
+        downloadBytes(r.picked.bytes, r.outName, 'application/pdf', 'compress');
       }
     } catch (err) {
       setActionError(toFriendlyError(err).message);
@@ -476,7 +479,8 @@ export default function CompressTool() {
     setSavingId(r.entryId);
     try {
       if (Capacitor.isNativePlatform()) {
-        await saveBytesNative(bytesToBase64(r.picked.bytes), r.outName);
+        const saved = await saveBytesNative(bytesToBase64(r.picked.bytes), r.outName);
+        void addPersistentFile({ name: saved.name, bytes: r.picked.bytes, tool: 'compress' });
         return;
       }
       const blob = new Blob([r.picked.bytes.slice(0).buffer as ArrayBuffer], {
@@ -486,7 +490,7 @@ export default function CompressTool() {
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: r.outName });
       } else {
-        downloadBytes(r.picked.bytes, r.outName);
+        downloadBytes(r.picked.bytes, r.outName, 'application/pdf', 'compress');
       }
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') setActionError(toFriendlyError(err).message);
@@ -502,7 +506,7 @@ export default function CompressTool() {
       .map((r) => ({ name: r.outName, bytes: r.picked.bytes }));
     if (files.length === 0) return;
     const zip = await zipFiles(files);
-    downloadBytes(zip, 'filebound-compressed.zip', 'application/zip');
+    downloadBytes(zip, 'filebound-compressed.zip', 'application/zip', 'compress');
   };
 
   return (
@@ -566,7 +570,9 @@ export default function CompressTool() {
                       <button
                         type="button"
                         className={btnGhost}
-                        onClick={() => downloadBytes(r.picked.bytes, r.outName)}
+                        onClick={() =>
+                          downloadBytes(r.picked.bytes, r.outName, 'application/pdf', 'compress')
+                        }
                       >
                         ↓ Download
                       </button>
@@ -724,20 +730,26 @@ export default function CompressTool() {
       )}
 
       {runPhase === 'working' && runProgress && (
-        <ProcessingProgress
+        <ProcessingProgressPage
           key={runId}
           fileName={runProgress.fileName}
-          fileSize={formatFileSize(runProgress.fileSize)}
-          stepLabel={runProgress.stepLabel}
+          fileSizeLabel={formatFileSize(runProgress.fileSize)}
+          stages={['Reading', 'Compressing', 'Finishing']}
+          stageIndex={1}
+          subStage={
+            runProgress.detail
+              ? `${runProgress.stepLabel} · ${runProgress.detail}`
+              : runProgress.stepLabel
+          }
           fraction={runProgress.fraction}
-          detail={runProgress.detail}
+          totalBytes={runProgress.fileSize}
           warning={runProgress.warning}
           onCancel={cancelFromOverlay}
         />
       )}
 
       {runPhase === 'done' && (
-        <ProcessingScreen
+        <ResultSummaryPage
           heading={entries.length === 1 ? 'Compression complete' : 'All done'}
           footer={
             <>
@@ -826,7 +838,7 @@ export default function CompressTool() {
           {actionError && (
             <p className="mt-4 text-center text-sm font-medium text-brick">{actionError}</p>
           )}
-        </ProcessingScreen>
+        </ResultSummaryPage>
       )}
 
       {runPhase === 'error' && (

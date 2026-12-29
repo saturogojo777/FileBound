@@ -15,9 +15,9 @@ import {
   DropArea,
   EntryRow,
   ErrorBox,
-  Eyebrow,
+  ProcessingProgressPage,
+  ResultSummaryPage,
   SizeNotice,
-  Spinner,
   btnPrimary,
   hintClass,
   inputClass,
@@ -133,11 +133,66 @@ export default function SplitTool() {
   const downloadZip = async () => {
     if (!entry || parts.length === 0) return;
     const zip = await zipFiles(parts);
-    downloadBytes(zip, `${slugifyBaseName(entry.name)}-split.zip`, 'application/zip');
+    downloadBytes(zip, `${slugifyBaseName(entry.name)}-split.zip`, 'application/zip', 'split');
   };
 
   return (
     <div className="space-y-6">
+      {busy && (
+        <ProcessingProgressPage
+          fileName={entry?.name}
+          stages={['Reading', 'Splitting', 'Packing up']}
+          stageIndex={1}
+          subStage={
+            mode === 'extract'
+              ? 'Extracting the selected pages…'
+              : mode === 'every-page'
+                ? 'Splitting every page into its own file…'
+                : 'Splitting into separate files…'
+          }
+          totalBytes={entry?.size}
+        />
+      )}
+
+      {single && singleUrl && entry && (
+        <ResultSummaryPage
+          heading="Split complete"
+          detail="Extracted pages in one new file"
+          beforeBytes={entry.size}
+          afterBytes={single.byteLength}
+          caveat="Bookmarks and form fields aren't carried over when pages are copied into a new file."
+          openHref={singleUrl}
+          openName={outputPdfName(entry.name, 'extracted')}
+          openLabel="Download extracted PDF"
+          onClose={() => setSingle(null)}
+        />
+      )}
+
+      {parts.length > 0 && entry && (
+        <ResultSummaryPage
+          heading="Split complete"
+          detail={`${parts.length} ${parts.length === 1 ? 'file' : 'files'} created`}
+          beforeBytes={entry.size}
+          afterBytes={parts.reduce((s, p) => s + p.bytes.byteLength, 0)}
+          pageCount={entry.pageCount ?? undefined}
+          caveat="Bookmarks and form fields aren't carried over when pages are copied into new files."
+          primaryAction={{
+            label: `Download all as ZIP (${formatFileSize(parts.reduce((s, p) => s + p.bytes.byteLength, 0))})`,
+            onClick: () => void downloadZip(),
+          }}
+          onClose={() => setParts([])}
+        >
+          <ul className="space-y-1.5 text-sm text-ink/75">
+            {parts.map((p) => (
+              <li key={p.name} className="flex justify-between gap-4">
+                <span className="truncate">{p.name}</span>
+                <span className="text-muted">{formatFileSize(p.bytes.byteLength)}</span>
+              </li>
+            ))}
+          </ul>
+        </ResultSummaryPage>
+      )}
+
       <DropArea
         accept=".pdf,application/pdf"
         onFiles={(f) => void onFiles(f)}
@@ -232,46 +287,8 @@ export default function SplitTool() {
                 disabled={!canRun}
                 onClick={() => void run()}
               >
-                {busy ? (
-                  <Spinner label="Splitting…" />
-                ) : mode === 'extract' ? (
-                  'Extract pages'
-                ) : (
-                  'Split PDF'
-                )}
+                {mode === 'extract' ? 'Extract pages' : 'Split PDF'}
               </button>
-
-              {single && singleUrl && entry && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <a
-                    className={btnPrimary}
-                    href={singleUrl}
-                    download={outputPdfName(entry.name, 'extracted')}
-                  >
-                    ↓ {outputPdfName(entry.name, 'extracted')} ({formatFileSize(single.byteLength)})
-                  </a>
-                </div>
-              )}
-
-              {parts.length > 0 && (
-                <div className="space-y-3">
-                  <Eyebrow>
-                    {parts.length} {parts.length === 1 ? 'file' : 'files'} created
-                  </Eyebrow>
-                  <ul className="space-y-1.5 text-sm text-ink/75">
-                    {parts.map((p) => (
-                      <li key={p.name} className="flex justify-between gap-4">
-                        <span className="truncate">{p.name}</span>
-                        <span className="text-muted">{formatFileSize(p.bytes.byteLength)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <button type="button" className={btnPrimary} onClick={() => void downloadZip()}>
-                    ↓ Download all as ZIP (
-                    {formatFileSize(parts.reduce((s, p) => s + p.bytes.byteLength, 0))})
-                  </button>
-                </div>
-              )}
             </div>
           )}
         </section>

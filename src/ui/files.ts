@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { getPdfInfo, probePdf, toFriendlyError } from '../lib';
 import { bytesToBase64, saveBytesNative } from './save';
+import { addPersistentFile } from '../lib/persistent-files';
 
 /**
  * File-intake helpers shared by every tool UI: read a File into memory,
@@ -80,15 +81,27 @@ export async function unlockEntry(entry: PdfEntry, password: string): Promise<Pd
 }
 
 /** Trigger a browser download for in-memory bytes. */
-export function downloadBytes(bytes: Uint8Array, filename: string, mime = 'application/pdf'): void {
+export function downloadBytes(
+  bytes: Uint8Array,
+  filename: string,
+  mime = 'application/pdf',
+  tool?: string,
+): void {
   // Native (Capacitor WebView) silently drops blob-anchor downloads —
   // there is no download listener — so route through the same native
   // save the Compress tool uses (Documents/FileBound + share sheet).
   // Falls back to the anchor download if the native save fails.
+  // On the web the anchor click is captured by the app shell, which
+  // vaults the file for the persistent Files tab (BUG-04); on native
+  // we vault a private copy here once the Documents save succeeds.
   if (Capacitor.isNativePlatform()) {
-    saveBytesNative(bytesToBase64(bytes), filename).catch(() => {
-      anchorDownload(bytes, filename, mime);
-    });
+    saveBytesNative(bytesToBase64(bytes), filename)
+      .then((saved) => {
+        void addPersistentFile({ name: saved.name, type: mime, bytes, tool });
+      })
+      .catch(() => {
+        anchorDownload(bytes, filename, mime);
+      });
     return;
   }
   anchorDownload(bytes, filename, mime);
