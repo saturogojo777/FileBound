@@ -6,6 +6,7 @@ import {
   getPersistentBlob,
   listPersistentFiles,
   removePersistentFile,
+  planEviction,
   MAX_PERSISTENT_FILES,
 } from '../lib/persistent-files';
 
@@ -64,5 +65,40 @@ describe('persistent-files vault (IndexedDB)', () => {
     expect(list).toHaveLength(MAX_PERSISTENT_FILES);
     expect(list[0]?.name).toBe(`f${MAX_PERSISTENT_FILES + 2}.pdf`);
     expect(list.some((f) => f.name === 'f0.pdf')).toBe(false);
+  });
+});
+
+describe('planEviction (pure caps)', () => {
+  const MB = 1024 * 1024;
+  const rec = (id: string, sizeMb: number, createdAt: number) => ({
+    id,
+    size: sizeMb * MB,
+    createdAt,
+  });
+
+  it('evicts for the byte cap even under the count cap', () => {
+    // 150 MB older + 200 MB newest = 350 MB > 300 MB cap → evict the older.
+    expect(planEviction([rec('old', 150, 1), rec('new', 200, 2)])).toEqual(['old']);
+  });
+
+  it('stops as soon as both caps hold', () => {
+    expect(planEviction([rec('a', 200, 1), rec('b', 100, 2), rec('c', 100, 3)])).toEqual(['a']);
+  });
+
+  it('never evicts the single newest record, however large', () => {
+    expect(planEviction([rec('only', 400, 1)])).toEqual([]);
+    expect(planEviction([rec('a', 10, 1), rec('big-new', 400, 2)])).toEqual(['a']);
+  });
+
+  it('is a no-op when everything fits', () => {
+    expect(planEviction([rec('a', 1, 1), rec('b', 2, 2)])).toEqual([]);
+    expect(planEviction([])).toEqual([]);
+  });
+
+  it('evicts oldest-first for the count cap', () => {
+    const records = Array.from({ length: MAX_PERSISTENT_FILES + 2 }, (_, i) =>
+      rec(`f${i}`, 0.001, i),
+    );
+    expect(planEviction(records)).toEqual(['f0', 'f1']);
   });
 });

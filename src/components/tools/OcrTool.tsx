@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   buildSearchablePdf,
-  createBrowserOcrRecognizer,
   formatFileSize,
+  getBrowserOcrEngine,
   outputPdfName,
   pdfHasExtractableText,
   slugifyBaseName,
+  validateTrainedDataFile,
 } from '../../lib';
-import type { BrowserOcrEngine } from '../../lib';
+import type { BrowserOcrEngine, OcrStageInfo } from '../../lib';
+import { setKeepScreenOn } from '../../ui/native-chrome';
 import type { OcrPageImage, PreparedOcrPage } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
 import { downloadBytes, makePdfEntry, unlockEntry } from '../../ui/files';
@@ -22,7 +24,9 @@ import {
   SizeNotice,
   btnPrimary,
   hintClass,
+  inputClass,
   isSizeBlocked,
+  labelClass,
   panelClass,
   useObjectUrl,
 } from './shared';
@@ -30,8 +34,10 @@ import {
 type Phase = 'idle' | 'checking' | 'ready' | 'running' | 'done' | 'error';
 
 /**
- * OCR: 300-DPI render → Tesseract.js (self-hosted, english) with
- * per-page progress and cancel. Output is a searchable PDF (page
+ * OCR: 300-DPI render → Tesseract.js (self-hosted; English built in,
+ * Urdu via a user-picked urd.traineddata) with per-page progress,
+ * engine stage telemetry, cancel, and a persistent worker reused
+ * across runs. Output is a searchable PDF (page
  * images + invisible text layer) plus a .txt — the honest browser
  * trade-off: pages are rasterised, so already-digital PDFs should
  * keep their original (we detect an existing text layer and warn).
@@ -41,6 +47,11 @@ export default function OcrTool() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [hasText, setHasText] = useState<boolean | null>(null);
   const [force, setForce] = useState(false);
+  const [langMode, setLangMode] = useState<'en' | 'en-ur'>('en');
+  const [urduFile, setUrduFile] = useState<File | null>(null);
+  const [urduError, setUrduError] = useState<string | null>(null);
+  const [stageInfo, setStageInfo] = useState<OcrStageInfo | null>(null);
+  const withUrdu = langMode === 'en-ur';
   const [pageTotal, setPageTotal] = useState(0);
   const [pageDone, setPageDone] = useState(0);
   const [error, setError] = useState<unknown>(null);
@@ -50,28 +61,18 @@ export default function OcrTool() {
   const engineRef = useRef<BrowserOcrEngine | null>(null);
   const cancelRef = useRef(false);
 
-  const stopEngine = async () => {
-    const engine = engineRef.current;
-    engineRef.current = null;
-    if (engine) {
-      try {
-        await engine.terminate();
-      } catch {
-        // worker already gone — fine
-      }
-    }
-  };
-
+  // The engine is cached module-wide (persistent worker reuse, BUG-19):
+  // unmounting only detaches the stage listener — the worker stays
+  // warm for the next visit instead of paying engine startup again.
   useEffect(() => {
     return () => {
-      void stopEngine();
+      if (engineRef.current) engineRef.current.onStage = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const reset = () => {
     cancelRef.current = true;
-    void stopEngine();
+    setStageInfo(null);
     setPhase('idle');
     setHasText(null);
     setForce(false);
@@ -127,6 +128,7 @@ export default function OcrTool() {
     entry.pageCount !== null &&
     hasText !== null &&
     (!hasText || force) &&
+    (!withUrdu || urduFile !== null) &&
     !isSizeBlocked(entry.size) &&
     !busy;
 
@@ -139,8 +141,13 @@ export default function OcrTool() {
     setResultText('');
     setPageTotal(entry.pageCount);
     setPageDone(0);
+    setStageInfo(null);
+    void setKeepScreenOn(true);
     try {
-      const engine = await createBrowserOcrRecognizer();
+      const engine = await getBrowserOcrEngine({
+        ...(withUrdu && urduFile ? { urduTrainedData: urduFile } : {}),
+        onStage: (info) => setStageInfo(info),
+      });
       engineRef.current = engine;
       const prepared: PreparedOcrPage[] = [];
       const texts: string[] = [];
@@ -167,7 +174,9 @@ export default function OcrTool() {
         setPhase('error');
       }
     } finally {
-      await stopEngine();
+      if (engineRef.current) engineRef.current.onStage = null;
+      setStageInfo(null);
+      void setKeepScreenOn(false);
     }
   };
 
@@ -181,7 +190,7 @@ export default function OcrTool() {
         accept=".pdf,application/pdf"
         onFiles={(f) => void onFiles(f)}
         title="Tap to select PDF"
-        hint="English recognition at launch. Pages are processed one by one, on this device."
+        hint="English built in; Urdu available with its language file. Pages are processed one by one, on this device."
         disabled={busy}
       />
 
@@ -232,17 +241,92 @@ export default function OcrTool() {
             </div>
           )}
 
+          {phase !== 'running' && (
+            <div className="mt-5">
+              <span className={labelClass}>Recognition language</span>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="OCR language">
+                {(
+                  [
+                    ['en', 'English only'],
+                    ['en-ur', 'English + Urdu'],
+                  ] as ['en' | 'en-ur', string][]
+                ).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={langMode === value}
+                    disabled={busy}
+                    onClick={() => setLangMode(value)}
+                    className={`rounded-full px-4 py-2 text-sm font-medium transition ${
+                      langMode === value
+                        ? 'bg-accent text-paper'
+                        : 'border border-rule bg-card text-ink hover:border-accent hover:text-accent'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {withUrdu && (
+                <div className="mt-3">
+                  <label className={labelClass} htmlFor="ocr-urdu-file">
+                    Urdu language data file
+                  </label>
+                  <input
+                    id="ocr-urdu-file"
+                    type="file"
+                    accept=".traineddata,.traineddata.gz"
+                    disabled={busy}
+                    className={inputClass}
+                    onChange={(e) => {
+                      const picked = e.target.files?.[0] ?? null;
+                      if (!picked) {
+                        setUrduFile(null);
+                        setUrduError(null);
+                        return;
+                      }
+                      const problem = validateTrainedDataFile(picked);
+                      setUrduError(problem);
+                      setUrduFile(problem ? null : picked);
+                    }}
+                  />
+                  <p className={hintClass}>
+                    Pick <strong className="text-ink">urd.traineddata</strong> from the Tesseract
+                    tessdata collection. It is read once, on this device, and never uploaded.
+                  </p>
+                  {urduFile && (
+                    <p className={hintClass}>
+                      Selected: {urduFile.name} · {formatFileSize(urduFile.size)}
+                    </p>
+                  )}
+                  {urduError && <p className="mt-1 text-xs font-medium text-brick">{urduError}</p>}
+                </div>
+              )}
+            </div>
+          )}
+
           {phase === 'running' && (
             <ProcessingProgressPage
               fileName={entry.name}
               stages={['Checking', 'Recognising text', 'Building PDF']}
               stageIndex={1}
-              subStage={`Recognising page ${Math.min(pageDone + 1, pageTotal)} of ${pageTotal}`}
+              subStage={
+                stageInfo?.stage === 'starting-engine'
+                  ? 'Starting the OCR engine…'
+                  : stageInfo?.stage === 'loading-language'
+                    ? withUrdu
+                      ? 'Loading English and Urdu language data…'
+                      : 'Loading the English language data…'
+                    : pageTotal > 0
+                      ? `Recognising page ${Math.min(pageDone + 1, pageTotal)} of ${pageTotal}${stageInfo?.stage === 'recognizing' && stageInfo.progress !== null ? ` · ${Math.round(stageInfo.progress * 100)}%` : ''}`
+                      : 'Recognising text…'
+              }
               fraction={pageTotal > 0 ? pageDone / pageTotal : null}
               pageCurrent={pageDone}
               pageTotal={pageTotal}
               totalBytes={entry.size}
-              hint="First run downloads the English OCR model (≈2 MB) once; after that it works offline."
+              hint="The OCR engine and English data live on this device — nothing downloads. Urdu uses the file you picked."
               onCancel={cancel}
             />
           )}
