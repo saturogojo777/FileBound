@@ -12,3 +12,4 @@ export * from './ocr-engine';
 export * from './pdfjs';
 export * from './job-progress';
 export * from './persistent-files';
+export * from './thumbnail-queue';

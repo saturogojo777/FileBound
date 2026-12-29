@@ -15,6 +15,10 @@ import {
   SCANNED_WARNING_TEXT,
   SCREEN_SCANNED_NOTE,
   TARGET_LADDER,
+  pickSamplePages,
+  estimateFullSize,
+  chooseRungIndex,
+  defaultTargetBytes,
 } from '../lib/compress';
 import { protectPdf } from '../lib/security';
 import { makeNoiseImagePdf, makeTextPdf, initGhostscriptNode } from './helpers';
@@ -278,5 +282,72 @@ describe('onRung progress + full sequential ladder (real Ghostscript-WASM)', () 
     expect(rungs[0]).toMatchObject({ total: 6, label: 'eBook \u00b7 150 dpi' });
     expect(rungs.every((r) => r.scannedWarning === false)).toBe(true);
     expect(res.attempts.map((a) => a.label)).toEqual(ladderFor(false).map(variantLabel));
+  }, 300_000);
+});
+
+describe('sampling helpers (pure)', () => {
+  it('pickSamplePages returns all pages when there are few', () => {
+    expect(pickSamplePages(3)).toEqual([0, 1, 2]);
+    expect(pickSamplePages(5)).toEqual([0, 1, 2, 3, 4]);
+    expect(pickSamplePages(0)).toEqual([]);
+  });
+
+  it('pickSamplePages spreads evenly including first and last page', () => {
+    expect(pickSamplePages(9)).toEqual([0, 2, 4, 6, 8]);
+    const picks = pickSamplePages(347);
+    expect(picks).toHaveLength(5);
+    expect(picks[0]).toBe(0);
+    expect(picks[picks.length - 1]).toBe(346);
+    expect(new Set(picks).size).toBe(5);
+  });
+
+  it('estimateFullSize scales linearly with pages', () => {
+    expect(estimateFullSize(1000, 5, 10)).toBe(2000);
+    expect(estimateFullSize(1000, 5, 5)).toBe(1000);
+    expect(estimateFullSize(333, 5, 12)).toBe(Math.ceil((333 / 5) * 12));
+    expect(estimateFullSize(1000, 0, 10)).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it('chooseRungIndex picks the first fitting rung, else the last', () => {
+    const estimates = [900, 500, 200, 80];
+    expect(chooseRungIndex(estimates, 1000)).toBe(0);
+    expect(chooseRungIndex(estimates, 500)).toBe(1);
+    expect(chooseRungIndex(estimates, 199)).toBe(3);
+    expect(chooseRungIndex(estimates, 10)).toBe(3);
+  });
+
+  it('defaultTargetBytes is half the (per-file) input size', () => {
+    expect(defaultTargetBytes(1000, 1)).toBe(500);
+    expect(defaultTargetBytes(1000, 2)).toBe(250);
+    expect(defaultTargetBytes(999, 1)).toBe(499);
+    expect(defaultTargetBytes(1, 1)).toBe(1);
+  });
+});
+
+describe('compressToTarget sampling (real Ghostscript-WASM)', () => {
+  it('estimates from a 5-page sample on documents over 8 pages', async () => {
+    // Measured on this fixture: 200/150 dpi rungs grow the file, Screen
+    // (72 dpi) lands at ~57% of input, 60 dpi at ~40%. A 60% target is
+    // therefore reached at the Screen or 60 dpi rung — and sampling
+    // should jump straight there (one full pass) instead of walking
+    // the whole ladder.
+    const input = await makeNoiseImagePdf(10, 1200, 1200);
+    const target = Math.floor(input.byteLength * 0.6);
+    const samples: { samplePages: number; totalPages: number }[] = [];
+    const events: string[] = [];
+    const res = await compressToTarget(input, target, initGhostscriptNode, {
+      onSample: (info) => {
+        samples.push(info);
+        events.push('sample');
+      },
+      onRung: (r) => events.push(`rung:${r.index}`),
+    });
+    expect(samples).toEqual([{ samplePages: 5, totalPages: 10 }]);
+    expect(events[0]).toBe('sample');
+    expect(res.reached).toBe(true);
+    expect(res.bytes.byteLength).toBeLessThanOrEqual(target);
+    expect(res.attempts).toHaveLength(1);
+    expect([72, 60]).toContain(res.attempts[0].dpi);
+    expect(await pageCount(res.bytes)).toBe(10);
   }, 300_000);
 });

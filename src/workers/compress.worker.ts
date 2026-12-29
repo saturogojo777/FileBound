@@ -11,6 +11,7 @@
  *   request  { id, kind: 'preset', pdfData, quality }
  *   request  { id, kind: 'target', pdfData, targetBytes }
  *   response { id, type: 'attempt', label, size }            (target progress)
+ *   response { id, type: 'sample', samplePages, total }      (estimation started)
  *   response { id, type: 'page', page, total }               (real page progress)
  *   response { id, type: 'result', result, reached?, engine?, attempts? }
  *   response { id, type: 'error', error }
@@ -34,7 +35,8 @@ interface CompressRequest {
 
 interface CompressResponse {
   id: string;
-  type?: 'attempt' | 'result' | 'error' | 'page' | 'rung';
+  type?: 'attempt' | 'result' | 'error' | 'page' | 'rung' | 'sample';
+  samplePages?: number;
   label?: string;
   size?: number;
   dpi?: number;
@@ -107,6 +109,13 @@ self.onmessage = async (event: MessageEvent<CompressRequest>) => {
             dpi: attempt.dpi,
           }),
         onPage: (page) => reply({ id, type: 'page', page, total: totalPages ?? null }),
+        onSample: (info) =>
+          reply({
+            id,
+            type: 'sample',
+            samplePages: info.samplePages,
+            total: info.totalPages,
+          }),
         onRung: (rung) =>
           reply({
             id,

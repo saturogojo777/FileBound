@@ -3,6 +3,7 @@ import { formatFileSize, mergePdfs, outputPdfName, unlockPdf } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
 import { downloadBytes, makePdfEntry, unlockEntry } from '../../ui/files';
 import { renderPageThumbnail } from '../../ui/render';
+import { setKeepScreenOn } from '../../ui/native-chrome';
 import {
   DropArea,
   EntryRow,
@@ -89,6 +90,7 @@ export default function MergeTool() {
     setBusy(true);
     setError(null);
     setResult(null);
+    void setKeepScreenOn(true);
     try {
       const plains: Uint8Array[] = [];
       for (const entry of entries) {
@@ -101,6 +103,7 @@ export default function MergeTool() {
       setError(err);
     } finally {
       setBusy(false);
+      void setKeepScreenOn(false);
     }
   };
 

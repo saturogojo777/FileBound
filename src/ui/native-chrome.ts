@@ -36,6 +36,23 @@ type WakeLockNavigator = Navigator & {
 };
 
 let wakeLockSentinel: WakeLockSentinelLike | null = null;
+let wakeLockWanted = false;
+let wakeLockListenerRegistered = false;
+
+/**
+ * Browsers release the Screen Wake Lock when the tab hides; re-acquire
+ * it when the tab becomes visible again while a long task still wants
+ * the screen kept on. Registered once, lazily.
+ */
+function ensureWakeLockListener(): void {
+  if (wakeLockListenerRegistered || typeof document === 'undefined') return;
+  wakeLockListenerRegistered = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && wakeLockWanted && !wakeLockSentinel) {
+      void setKeepScreenOn(true);
+    }
+  });
+}
 
 /**
  * Keep the display awake while a long task runs. Native: window flag via
@@ -53,7 +70,9 @@ export async function setKeepScreenOn(on: boolean): Promise<void> {
   }
   try {
     const nav = navigator as WakeLockNavigator;
+    wakeLockWanted = on;
     if (on) {
+      ensureWakeLockListener();
       if (nav.wakeLock && !wakeLockSentinel) {
         wakeLockSentinel = await nav.wakeLock.request('screen');
         wakeLockSentinel.addEventListener?.('release', () => {

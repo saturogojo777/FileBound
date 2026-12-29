@@ -3,6 +3,7 @@ import { extractPages, loadPdf, organizePdf, outputPdfName } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
 import { downloadBytes, makePdfEntry, unlockEntry } from '../../ui/files';
 import { renderPageThumbnail } from '../../ui/render';
+import { setKeepScreenOn } from '../../ui/native-chrome';
 import {
   DropArea,
   EntryRow,
@@ -210,6 +211,7 @@ export default function OrganizeTool() {
     setBusy(true);
     setError(null);
     setResult(null);
+    void setKeepScreenOn(true);
     try {
       const rotations = new Map<number, number>();
       for (const t of kept) if (norm(t.delta) !== 0) rotations.set(t.sourceIndex, t.delta);
@@ -224,6 +226,7 @@ export default function OrganizeTool() {
       setError(err);
     } finally {
       setBusy(false);
+      void setKeepScreenOn(false);
     }
   };
 
@@ -231,6 +234,7 @@ export default function OrganizeTool() {
     if (!entry) return;
     setBusy(true);
     setError(null);
+    void setKeepScreenOn(true);
     try {
       const picked = tiles
         .filter((t) => selected.has(t.sourceIndex) && !t.deleted)
@@ -245,6 +249,7 @@ export default function OrganizeTool() {
       setError(err);
     } finally {
       setBusy(false);
+      void setKeepScreenOn(false);
     }
   };
 
