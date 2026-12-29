@@ -1,0 +1,9 @@
+run_id: 52545967973
+run_url: https://github.com/saturogojo777/FileBound/actions/runs/52545967973
+commit: 187edd76857f353c3d0a916e627eb61329e4f767
+ref: main
+emulator_api: 33
+started_utc: 2026-12-29T14:53:21Z
+apk_path: app/build/outputs/apk/debug/app-debug.apk
+apk_size_bytes: 30870470
+apk_sha256: 939c047e39dae74f5cfdbd4ca00d624fdbe39203677a9d4130b69dbd8f514ff6
