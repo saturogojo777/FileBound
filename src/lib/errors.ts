@@ -7,6 +7,7 @@ export type FileBoundErrorCode =
   | 'EMPTY_SELECTION'
   | 'WATERMARK_TEXT_UNSUPPORTED'
   | 'NOT_ENCRYPTED'
+  | 'SPLIT_FAILED'
   | 'COMPRESSION_FAILED'
   | 'CANCELLED';
 

@@ -26,5 +26,27 @@ export default defineConfig({
     worker: { format: 'es' },
     server: { allowedHosts: true },
     optimizeDeps: { exclude: ['pdfjs-dist'] },
+    plugins: [
+      {
+        // Vite emits a second copy of the qpdf wasm while transforming
+        // the Emscripten glue, but treeshaking drops the only reference
+        // to it (our loader supplies locateFile). Drop qpdf wasm assets
+        // that no emitted chunk references, so dist/APK carries one copy.
+        // Scoped to qpdf: worker chunks (ghostscript wasm) are built
+        // separately and legitimately look unreferenced from here.
+        name: 'filebound-drop-unreferenced-qpdf-wasm',
+        generateBundle(_options, bundle) {
+          const code = Object.values(bundle)
+            .filter((item) => item.type === 'chunk')
+            .map((item) => item.code)
+            .join('\n');
+          for (const fileName of Object.keys(bundle)) {
+            const base = fileName.split('/').pop() ?? '';
+            if (!/^qpdf([._-][A-Za-z0-9_-]+)?\.wasm$/.test(base)) continue;
+            if (!code.includes(base)) delete bundle[fileName];
+          }
+        },
+      },
+    ],
   },
 });
