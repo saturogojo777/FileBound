@@ -38,6 +38,7 @@
     "@fontsource-variable/fraunces": "^6.0.0",
     "@fontsource-variable/inter": "^6.0.0",
     "@jspawn/ghostscript-wasm": "^0.0.2",
+    "@neslinesli93/qpdf-wasm": "^0.3.1",
     "astro": "^6.4.8",
     "idb": "^8.0.4",
     "jszip": "^3.10.2",

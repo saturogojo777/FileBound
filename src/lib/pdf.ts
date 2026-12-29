@@ -793,25 +793,87 @@ export async function mergePdfs(
   return merged.save();
 }
 
-/** Split into one output per group of 0-based page indices. */
+/**
+ * Split into one output per group of 0-based page indices.
+ *
+ * Preferred path is qpdf (see qpdf-split.ts): it copies only what each
+ * part's pages reference, fixing the pdf-lib bloat where every part
+ * could balloon to the size of the whole source. Whichever path runs,
+ * each part is re-opened and its page count verified against the
+ * group before being returned — a part that fails verification is
+ * never handed to the user.
+ */
 export async function splitPdf(
   bytes: Uint8Array,
   groups: number[][],
   options: LoadOptions = {},
 ): Promise<Uint8Array[]> {
   const source = await loadPdf(bytes, options);
+  const pageCount = source.getPageCount();
+  const cleanGroups = groups.filter((g) => g.length > 0);
+  if (cleanGroups.length === 0) {
+    throw new FileBoundError('EMPTY_SELECTION', 'No pages were selected to split.');
+  }
+  for (const group of cleanGroups) {
+    for (const idx of group) {
+      if (idx < 0 || idx >= pageCount) {
+        throw new FileBoundError(
+          'INVALID_RANGE',
+          `Page numbers must be between 1 and ${pageCount}.`,
+        );
+      }
+    }
+  }
+
+  let results: Uint8Array[] | null = null;
+  try {
+    const { splitPdfWithQpdf } = await import('./qpdf-split');
+    const viaQpdf = await splitPdfWithQpdf(bytes, cleanGroups, {
+      password: options.password,
+      pageCount,
+    });
+    if (viaQpdf) {
+      await assertSplitIntegrity(viaQpdf, cleanGroups);
+      results = viaQpdf;
+    }
+  } catch {
+    results = null;
+  }
+  if (!results) {
+    results = await splitPdfWithPdfLib(source, cleanGroups);
+    await assertSplitIntegrity(results, cleanGroups);
+  }
+  return results;
+}
+
+/** Re-open each part and confirm it holds exactly the pages promised. */
+async function assertSplitIntegrity(parts: Uint8Array[], groups: number[][]): Promise<void> {
+  const fail = () =>
+    new FileBoundError(
+      'SPLIT_FAILED',
+      'Splitting produced a file that could not be verified — nothing was saved. Try a different split.',
+    );
+  for (let i = 0; i < parts.length; i++) {
+    let actual: number;
+    try {
+      actual = (await PDFDocument.load(parts[i], { updateMetadata: false })).getPageCount();
+    } catch {
+      throw fail();
+    }
+    if (actual !== groups[i].length) throw fail();
+  }
+}
+
+/** pdf-lib implementation, used when qpdf is unavailable. */
+async function splitPdfWithPdfLib(source: PDFDocument, groups: number[][]): Promise<Uint8Array[]> {
   const results: Uint8Array[] = [];
   for (const group of groups) {
-    if (group.length === 0) continue;
     const doc = await PDFDocument.create();
     const pages = await doc.copyPages(source, group);
     for (const page of pages) doc.addPage(page);
     pruneUnusedPageResources(doc);
     pruneUnreachableObjects(doc);
     results.push(await doc.save());
-  }
-  if (results.length === 0) {
-    throw new FileBoundError('EMPTY_SELECTION', 'No pages were selected to split.');
   }
   return results;
 }

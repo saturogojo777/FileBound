@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parsePageRanges, parseSplitGroups, describeRanges } from '../lib/ranges';
+import {
+  parsePageRanges,
+  parseSplitGroups,
+  describeRanges,
+  groupsFromAfter,
+  groupsFromEveryN,
+  groupsFromCuts,
+  coverageWarning,
+} from '../lib/ranges';
 import { formatFileSize, slugifyBaseName, outputPdfName, uniqueName } from '../lib/download';
 import { assessTotalSize, FILE_SIZE_WARN_BYTES, FILE_SIZE_BLOCK_BYTES } from '../lib/limits';
 
@@ -45,6 +53,113 @@ describe('parseSplitGroups / describeRanges', () => {
   it('summarises indices back to range text', () => {
     expect(describeRanges([0, 1, 2, 4, 7, 8, 9])).toBe('1-3, 5, 8-10');
     expect(describeRanges([])).toBeNull();
+  });
+});
+
+describe('parsePageRanges clamp + dash tolerance', () => {
+  it('clamps ends past the last page instead of throwing', () => {
+    expect(parsePageRanges('1-99', 9, { clamp: true })).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(parsePageRanges('10', 9, { clamp: true })).toEqual([8]);
+    expect(parsePageRanges('99-7', 9, { clamp: true, preserveOrder: true })).toEqual([8, 7, 6]);
+  });
+
+  it('still rejects page 0 and garbage when clamping', () => {
+    expect(() => parsePageRanges('0-3', 9, { clamp: true })).toThrow(/between 1 and 9/);
+    expect(() => parsePageRanges('1, x', 9, { clamp: true })).toThrow(/Invalid page token/);
+  });
+
+  it('passes clamp through parseSplitGroups', () => {
+    expect(parseSplitGroups('1-3, 4-99', 6, { clamp: true })).toEqual([
+      [0, 1, 2],
+      [3, 4, 5],
+    ]);
+  });
+
+  it('accepts en/em dashes as range separators', () => {
+    expect(parsePageRanges('1\u20133, 5', 9)).toEqual([0, 1, 2, 4]);
+    expect(parsePageRanges('2\u20144', 9)).toEqual([1, 2, 3]);
+  });
+});
+
+describe('split group builders', () => {
+  it('groupsFromAfter cuts the document in two', () => {
+    expect(groupsFromAfter(10, 3)).toEqual([
+      [0, 1, 2],
+      [3, 4, 5, 6, 7, 8, 9],
+    ]);
+    expect(groupsFromAfter(2, 1)).toEqual([[0], [1]]);
+  });
+
+  it('groupsFromAfter rejects impossible cut points', () => {
+    expect(() => groupsFromAfter(10, 0)).toThrow(/between 1 and 9/);
+    expect(() => groupsFromAfter(10, 10)).toThrow(/between 1 and 9/);
+    expect(() => groupsFromAfter(1, 1)).toThrow(/only one page/);
+  });
+
+  it('groupsFromEveryN chunks evenly with a shorter tail', () => {
+    expect(groupsFromEveryN(10, 3).map((g) => g.length)).toEqual([3, 3, 3, 1]);
+    expect(groupsFromEveryN(4, 1)).toEqual([[0], [1], [2], [3]]);
+    expect(groupsFromEveryN(4, 99)).toEqual([[0, 1, 2, 3]]);
+    expect(() => groupsFromEveryN(4, 0)).toThrow(/at least 1/);
+  });
+
+  it('groupsFromCuts ends a file after each tapped page', () => {
+    expect(groupsFromCuts(6, new Set([1, 3]))).toEqual([
+      [0, 1],
+      [2, 3],
+      [4, 5],
+    ]);
+    expect(groupsFromCuts(6, new Set())).toEqual([[0, 1, 2, 3, 4, 5]]);
+    // Cut after the last page is meaningless and ignored.
+    expect(groupsFromCuts(6, new Set([5]))).toEqual([[0, 1, 2, 3, 4, 5]]);
+    expect(groupsFromCuts(6, new Set([0]))).toEqual([[0], [1, 2, 3, 4, 5]]);
+  });
+});
+
+describe('coverageWarning', () => {
+  it('is null for a clean partition', () => {
+    expect(
+      coverageWarning(
+        [
+          [0, 1],
+          [2, 3],
+        ],
+        4,
+      ),
+    ).toBeNull();
+    expect(coverageWarning([[3, 2, 1, 0]], 4)).toBeNull();
+  });
+
+  it('names missing pages', () => {
+    expect(coverageWarning([[0, 1]], 4)).toBe("Pages 3-4 aren't in any file");
+    expect(coverageWarning([[0, 2, 3]], 4)).toBe("Page 2 isn't in any file");
+  });
+
+  it('names duplicated pages', () => {
+    expect(
+      coverageWarning(
+        [
+          [0, 1],
+          [1, 2, 3],
+        ],
+        4,
+      ),
+    ).toBe('Page 2 appears in more than one file');
+    expect(
+      coverageWarning(
+        [
+          [0, 1],
+          [0, 1],
+        ],
+        2,
+      ),
+    ).toBe('Pages 1-2 appear in more than one file');
+  });
+
+  it('can report missing and duplicated together', () => {
+    expect(coverageWarning([[0, 0, 1]], 3)).toBe(
+      "Page 3 isn't in any file · Page 1 appears in more than one file",
+    );
   });
 });
 
