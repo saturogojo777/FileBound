@@ -389,7 +389,7 @@ jobs:
           record "config | INFO | tool=${TOOL:-merge} fixture=$FIX_NAME mode=${COMPRESS_MODE:-target} target_kb=${TARGET_KB:-150}"
           case "${TOOL:-merge}" in
             compress) CARD_TEXT="Compress PDF"; INTAKE_TEXT="Tap to select PDF"; RUN_TEXT="Compress"; DONE_TEXT="Compression complete"; FAIL_TEXT="Compression failed"; SAVE_TEXT="Open" ;;
-            split) CARD_TEXT="Split PDF"; INTAKE_TEXT="Tap to select PDF"; RUN_TEXT="Split PDF"; DONE_TEXT="Download all as ZIP"; FAIL_TEXT="Splitting failed"; SAVE_TEXT="↓ Download all as ZIP" ;;
+            split) CARD_TEXT="Split PDF"; INTAKE_TEXT="Tap to select PDF"; RUN_TEXT="Split PDF"; DONE_TEXT="Download all as ZIP"; FAIL_TEXT="Splitting failed"; SAVE_TEXT="Download all as ZIP" ;;
             *) CARD_TEXT="Merge PDF"; INTAKE_TEXT="Tap to select PDFs"; RUN_TEXT="Merge PDFs"; DONE_TEXT="Download merged PDF"; FAIL_TEXT="Merging failed"; SAVE_TEXT="Save a copy" ;;
           esac
           FIX_SHA=$(sha256sum "$FIX_SRC" | cut -d' ' -f1)
