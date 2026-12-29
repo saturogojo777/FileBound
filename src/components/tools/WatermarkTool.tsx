@@ -1,11 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  loadPdf,
-  outputPdfName,
-  parsePageRanges,
-  sniffImageFormat,
-  watermarkPdf,
-} from '../../lib';
+import { loadPdf, outputPdfName, parsePageRanges, sniffImageFormat, watermarkPdf } from '../../lib';
 import type { WatermarkLayout } from '../../lib';
 import type { PdfEntry } from '../../ui/files';
 import { makePdfEntry } from '../../ui/files';

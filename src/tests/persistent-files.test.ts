@@ -9,8 +9,7 @@ import {
   MAX_PERSISTENT_FILES,
 } from '../lib/persistent-files';
 
-const pdfBytes = (label: string) =>
-  new TextEncoder().encode(`%PDF-1.7\n% ${label}\n`.repeat(8));
+const pdfBytes = (label: string) => new TextEncoder().encode(`%PDF-1.7\n% ${label}\n`.repeat(8));
 
 beforeEach(async () => {
   await clearPersistentFiles();
