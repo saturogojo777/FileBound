@@ -7,6 +7,7 @@ import {
   ocrImagesToSearchablePdf,
 } from '../lib/ocr';
 import type { OcrPageImage } from '../lib/ocr';
+import { mapOcrStage, validateTrainedDataFile, MAX_TRAINEDDATA_BYTES } from '../lib/ocr-engine';
 import { extractTextByPage } from '../lib/pdfjs';
 import { textImagePng } from './helpers';
 
@@ -106,4 +107,36 @@ describe('real Tesseract.js (self-hosted, Node path)', () => {
       await worker.terminate();
     }
   }, 120_000);
+});
+
+describe('mapOcrStage (BUG-19 telemetry)', () => {
+  it('maps engine-startup statuses', () => {
+    expect(mapOcrStage('loading tesseract core')).toBe('starting-engine');
+    expect(mapOcrStage('initializing tesseract')).toBe('starting-engine');
+  });
+
+  it('maps language-loading statuses', () => {
+    expect(mapOcrStage('loading language traineddata')).toBe('loading-language');
+    expect(mapOcrStage('initializing api')).toBe('loading-language');
+  });
+
+  it('treats everything else as recognising', () => {
+    expect(mapOcrStage('recognizing text')).toBe('recognizing');
+    expect(mapOcrStage('something unexpected')).toBe('recognizing');
+  });
+});
+
+describe('validateTrainedDataFile (Urdu O1a picker)', () => {
+  it('accepts urd.traineddata and gzipped variants', () => {
+    expect(validateTrainedDataFile({ name: 'urd.traineddata', size: 2_500_000 })).toBeNull();
+    expect(validateTrainedDataFile({ name: 'URD.TRAINEDDATA.GZ', size: 900_000 })).toBeNull();
+  });
+
+  it('rejects wrong extensions, empty and oversized files', () => {
+    expect(validateTrainedDataFile({ name: 'urdu.txt', size: 1000 })).toMatch(/traineddata/);
+    expect(validateTrainedDataFile({ name: 'urd.traineddata', size: 0 })).toMatch(/empty/);
+    expect(
+      validateTrainedDataFile({ name: 'urd.traineddata', size: MAX_TRAINEDDATA_BYTES + 1 }),
+    ).toMatch(/unusually large/);
+  });
 });

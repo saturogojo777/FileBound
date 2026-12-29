@@ -156,22 +156,39 @@ function toMeta(record: PersistentFileRecord): PersistentFileMeta {
   return meta;
 }
 
-async function evictOldest(db: IDBPDatabase): Promise<void> {
-  const all = (await db.getAll(STORE)) as PersistentFileRecord[];
-  if (all.length <= 1) return;
-  const sorted = [...all].sort((a, b) => a.createdAt - b.createdAt);
-  const newest = sorted[sorted.length - 1];
+export interface EvictableRecord {
+  id: string;
+  size: number;
+  createdAt: number;
+}
+
+/**
+ * Pure eviction plan: ids to remove, oldest first, until both the
+ * count and byte caps hold. The single newest record is never evicted.
+ */
+export function planEviction(records: EvictableRecord[]): string[] {
+  if (records.length <= 1) return [];
+  const sorted = [...records].sort((a, b) => a.createdAt - b.createdAt);
+  const ids: string[] = [];
   let count = sorted.length;
   let bytes = sorted.reduce((sum, r) => sum + r.size, 0);
-  for (const record of sorted) {
+  // slice(0, -1): the newest record always survives.
+  for (const record of sorted.slice(0, -1)) {
     if (count <= MAX_PERSISTENT_FILES && bytes <= MAX_PERSISTENT_BYTES) break;
-    if (count <= 1) break;
-    // Never evict the single newest record.
-    if (record.id === newest.id) continue;
-    await db.delete(STORE, record.id);
-    await deleteNativeCopy(record.dataPath);
+    ids.push(record.id);
     count -= 1;
     bytes -= record.size;
+  }
+  return ids;
+}
+
+async function evictOldest(db: IDBPDatabase): Promise<void> {
+  const all = (await db.getAll(STORE)) as PersistentFileRecord[];
+  const byId = new Map(all.map((r) => [r.id, r]));
+  for (const id of planEviction(all)) {
+    await db.delete(STORE, id);
+    const record = byId.get(id);
+    if (record) await deleteNativeCopy(record.dataPath);
   }
 }
 
