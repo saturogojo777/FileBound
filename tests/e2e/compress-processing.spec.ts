@@ -8,22 +8,27 @@ import { fileURLToPath } from 'node:url';
  * Exercises the real Ghostscript worker end-to-end in Chromium:
  * processing dialog with a visible step -> success screen with
  * before/after sizes; target mode lists every rung actually tried.
- * The 1MB noise fixture makes the eBook rung ~1.8MB, so a 100KB target
- * jumps the ladder straight to the strongest rung (attempts: eBook,
- * then 24dpi) — the jump is deterministic for this fixture.
+ *
+ * Fixtures (both 2 pages, so target mode walks the ladder sequentially
+ * — sample estimation only kicks in above 8 pages):
+ *  - photo-sample.pdf shrinks reliably at the Screen preset.
+ *  - noise-1mb.pdf *grows* at the eBook preset (~1.8 MB out), so the
+ *    result is the unchanged original: per BUG-05 the success screen
+ *    must offer no Open/Share (they would save a duplicate copy).
+ *    At a 100 KB target its ladder attempts are listed in full.
  */
 const here = dirname(fileURLToPath(import.meta.url));
-const NOISE = join(here, '..', 'fixtures', 'noise-1mb.pdf');
+const fixture = (name: string) => join(here, '..', 'fixtures', name);
 
-async function upload(page: Page): Promise<void> {
+async function upload(page: Page, name: string): Promise<void> {
   const input = page.locator('input[type="file"]').first();
   await page.waitForLoadState('networkidle').catch(() => undefined);
-  await input.setInputFiles(NOISE);
-  const row = page.getByText('noise-1mb.pdf').first();
+  await input.setInputFiles(fixture(name));
+  const row = page.getByText(name).first();
   try {
     await expect(row).toBeVisible({ timeout: 5_000 });
   } catch {
-    await input.setInputFiles(NOISE);
+    await input.setInputFiles(fixture(name));
     await expect(row).toBeVisible({ timeout: 20_000 });
   }
 }
@@ -31,23 +36,38 @@ async function upload(page: Page): Promise<void> {
 test.describe('compress processing screen (device-sized)', () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
-  test('preset: processing screen shows a step, then success with sizes', async ({ page }) => {
+  test('preset shrink: processing screen shows a step, then success with sizes', async ({
+    page,
+  }) => {
     await page.goto('/compress/');
-    await upload(page);
+    await upload(page, 'photo-sample.pdf');
+    await page.getByRole('radio', { name: /^Screen/ }).click();
     await page.getByRole('button', { name: 'Compress', exact: true }).click();
     const working = page.getByRole('dialog', { name: 'Working…' });
     await expect(working).toBeVisible({ timeout: 15_000 });
-    await expect(working.getByText('noise-1mb.pdf').first()).toBeVisible({ timeout: 15_000 });
+    await expect(working.getByText('photo-sample.pdf').first()).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('Compression complete')).toBeVisible({ timeout: 90_000 });
     await expect(page.getByRole('button', { name: 'Open' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
   });
 
+  test('preset unchanged: no save buttons for a file that cannot shrink', async ({ page }) => {
+    await page.goto('/compress/');
+    await upload(page, 'noise-1mb.pdf');
+    await page.getByRole('button', { name: 'Compress', exact: true }).click();
+    await expect(page.getByText('Compression complete')).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByText(/Couldn't make this file any smaller/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
+  });
+
   test('target: rung attempts are listed on the success screen', async ({ page }) => {
     await page.goto('/compress/');
-    await upload(page);
+    await upload(page, 'noise-1mb.pdf');
     await page.getByRole('radio', { name: 'Target size' }).click();
+    await page.locator('select[aria-label="Target unit"]').selectOption('KB');
     await page.locator('#cmp-target').fill('100');
     await page.getByRole('button', { name: 'Compress', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Working…' })).toBeVisible({
@@ -61,7 +81,7 @@ test.describe('compress processing screen (device-sized)', () => {
 
   test('target input row fits a 360px viewport without overlap', async ({ page }) => {
     await page.goto('/compress/');
-    await upload(page);
+    await upload(page, 'noise-1mb.pdf');
     await page.getByRole('radio', { name: 'Target size' }).click();
     const inputBox = await page.locator('#cmp-target').boundingBox();
     const selectBox = await page.locator('select[aria-label="Target unit"]').boundingBox();

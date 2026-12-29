@@ -279,7 +279,8 @@ export default function CompressTool() {
     if (usable.length === 0) return;
     const total = usable.reduce((s, e) => s + e.size, 0);
     const bytes = defaultTargetBytes(total, usable.length);
-    if (bytes >= 512 * 1024) {
+    // KB keeps small-file defaults exact (no "0.5 MB" rounding surprises).
+    if (bytes >= 5 * 1024 * 1024) {
       setTargetUnit('MB');
       setTargetValue((bytes / (1024 * 1024)).toFixed(1));
     } else {
