@@ -46,6 +46,7 @@ const ALLOWED_URL_PREFIXES = [
     'https://cdn.jsdelivr.net/npm/@tesseract.js-data/',
     'tesseract.js default langPath (overridden locally)',
   ],
+  ['http://localhost:3000/', 'tesseract.js default workerPath dev constant (overridden locally)'],
   // XML/SVG/XMP namespace identifiers — strings compared/written into
   // document metadata, never fetched (w3.org serves no scripts).
   ['http://www.w3.org/', 'W3C namespace identifiers (svg/mathml/xlink/rdf/…)'],
@@ -64,6 +65,15 @@ const ALLOWED_URL_PREFIXES = [
   ['https://github.com/Hopding/pdf-lib', 'pdf-lib author credit in comments'],
   ['https://github.com/jere-mie/pdftools', 'our own attribution comment (compress worker)'],
   ['https://github.com/Stirling-Tools/', 'our own attribution comment (compress lib)'],
+  ['https://github.com/naptha/tesseract.js', 'tesseract.js repo links in library comments (inert)'],
+  [
+    'https://opencollective.com/tesseractjs',
+    'tesseract.js OpenCollective link in library comment (inert)',
+  ],
+  // Astro 7 / Rolldown bundler output: inert shim comments + CSS license banner,
+  // preserved by Rolldown where Rollup previously stripped them.
+  ['https://rolldown.rs/', 'Rolldown bundler shim comment (build-time only, never fetched)'],
+  ['https://tailwindcss.com', 'Tailwind CSS v4 license banner in built CSS (inert)'],
   // License header text.
   ['http://www.apache.org/licenses/', 'Apache-2.0 license header text'],
   ['https://www.apache.org/licenses/', 'Apache-2.0 license header text'],
