@@ -1,0 +1,57 @@
+Skip to content
+
+01 · MAKE IT SMALLER
+
+Compress PDF
+
+Shrink a PDF for email or upload — real image recompression, right on this device.
+
+Private · Files stay on your device
+
+↓
+
+Tap to select PDF
+
+Real image recompression, 100% on this device.
+
+or choose from this device — files never leave your phone
+
+1 FILE · 293.3 KB
+
+filebound-photo-sample.pdf
+293.3 KB
+2 pages
+Remove
+filebound-photo-sample-target.pdf
+293.3 KB → 57.9 KB (80.3% smaller)
+Target reached · Images recompressed
+↓ Download
+How to compress
+Quality preset
+Target size
+Target size (per file)
+MB
+KB
+
+FileBound tries progressively lower image resolutions until the file fits — or tells you the smallest size it can reach. The default target is half the original size; you can change it above. Target: 150.0 KB per file.
+
+Compress
+Compression complete
+✓
+
+filebound-photo-sample-target.pdf
+
+293.3 KB → 57.9 KB · 80.3% smaller saved
+
+Images recompressed. Target reached (150.0 KB).
+
+200 dpi · JPEG 70: 295.2 KB, not enough
+eBook · 150 dpi: 295.0 KB, not enough
+Screen · 72 dpi: 57.9 KB, reached ✓ · borderline, usable
+This is a scanned document. Text may become hard to read at this size.
+Open
+Share
+
+Saved to Documents/FileBound as filebound-photo-sample-target.pdf
+
+Done
