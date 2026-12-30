@@ -125,6 +125,45 @@ export async function makeFormWrappedImagePdf(): Promise<Uint8Array> {
   return doc.save();
 }
 
+/**
+ * Marker-stream JPEG of an exact byte size (SOI + COM padding + SOF0 +
+ * EOI). No entropy-coded data — pdf-lib's embedJpg only scans markers
+ * for dimensions, which is all the fast-path unit tests need to build
+ * real output PDFs with controlled per-page sizes.
+ */
+export function makeFakeJpeg(width: number, height: number, totalBytes: number): Uint8Array {
+  const SOF0_LEN = 13; // marker(2) + length(2) + precision/height/width/ncomp/comp(9)
+  const overhead = 2 + SOF0_LEN + 2; // SOI + SOF0 + EOI
+  const size = Math.max(totalBytes, overhead + 4);
+  const out: number[] = [0xff, 0xd8];
+  let remaining = size - overhead;
+  while (remaining > 0) {
+    const chunk = Math.min(remaining - 4, 65531);
+    const len = chunk + 2;
+    out.push(0xff, 0xfe, (len >> 8) & 0xff, len & 0xff);
+    for (let i = 0; i < chunk; i += 1) out.push(0x61);
+    remaining -= chunk + 4;
+  }
+  out.push(
+    0xff,
+    0xc0,
+    0x00,
+    0x0b,
+    0x08,
+    (height >> 8) & 0xff,
+    height & 0xff,
+    (width >> 8) & 0xff,
+    width & 0xff,
+    0x01,
+    0x01,
+    0x11,
+    0x00,
+    0xff,
+    0xd9,
+  );
+  return new Uint8Array(out);
+}
+
 /** 1x1 white JPEG (valid embeddable fixture). */
 export const TINY_JPEG: Uint8Array = new Uint8Array(
   Buffer.from(

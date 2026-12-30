@@ -1,6 +1,6 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { FileBoundError } from './errors';
-import { loadPdf, probePdf } from './pdf';
+import { loadPdf, probePdf, probePdfWithDoc } from './pdf';
 
 export const GS_QUALITIES = ['screen', 'ebook', 'printer', 'prepress'] as const;
 export type GsQuality = (typeof GS_QUALITIES)[number];
@@ -37,6 +37,26 @@ export function variantLabel(variant: GsVariant): string {
     return `${info.label} · ${info.dpi} dpi`;
   }
   return `${variant.dpi} dpi · JPEG ${variant.jpegQuality}`;
+}
+
+/**
+ * Scanned-document fast-path parameters per named preset: explicit
+ * (dpi, JPEG quality) pairs approximating the Ghostscript presets, for
+ * use when pages are re-encoded as JPEGs instead of going through the
+ * Ghostscript interpreter (see ImageOnlyRenderer below).
+ */
+export const PRESET_FAST_VARIANTS: Record<GsQuality, { dpi: number; jpegQuality: number }> = {
+  screen: { dpi: 72, jpegQuality: 50 },
+  ebook: { dpi: 150, jpegQuality: 78 },
+  printer: { dpi: 300, jpegQuality: 88 },
+  prepress: { dpi: 300, jpegQuality: 95 },
+};
+
+/** Effective (dpi, JPEG quality) of any rung for the fast path. */
+function fastVariantParams(variant: GsVariant): { dpi: number; jpegQuality: number } {
+  return variant.kind === 'preset'
+    ? PRESET_FAST_VARIANTS[variant.quality]
+    : { dpi: variant.dpi, jpegQuality: variant.jpegQuality };
 }
 
 /**
@@ -259,17 +279,53 @@ async function runGhostscriptWithModule(
  * password-protected PDFs must be unlocked (with their password) before
  * compression, in every implementation from Stirling to pdftools.
  */
-export async function compressWithGhostscript(
+export interface PresetResult {
+  bytes: Uint8Array;
+  engine: 'ghostscript' | 'image';
+}
+
+/**
+ * Single-pass preset compression. Image-only documents take the fast
+ * path when a renderer factory is supplied (same contract as
+ * compressToTarget); everything else — and every fast-path failure —
+ * uses Ghostscript exactly as before.
+ */
+export async function compressPreset(
   bytes: Uint8Array,
   quality: GsQuality | GsVariant,
   initGs: GsInitFactory,
-  opts: { onPage?: (page: number) => void; totalPages?: number } = {},
-): Promise<Uint8Array> {
+  opts: {
+    onPage?: (page: number) => void;
+    totalPages?: number;
+    imageOnlyRenderer?: ImageOnlyRendererFactory;
+  } = {},
+): Promise<PresetResult> {
   const probe = await probePdf(bytes);
   if (probe.needsPassword) {
     throw new FileBoundError('PASSWORD_REQUIRED', PASSWORD_FIRST_MESSAGE);
   }
   const variant: GsVariant = typeof quality === 'string' ? { kind: 'preset', quality } : quality;
+  if (probe.isImageOnly && opts.imageOnlyRenderer) {
+    const renderer = await opts.imageOnlyRenderer(bytes).catch(() => null);
+    if (renderer) {
+      try {
+        const { dpi, jpegQuality } = fastVariantParams(variant);
+        const indices = Array.from({ length: renderer.pageCount }, (_, i) => i);
+        const out = await buildImagePdf(renderer, indices, dpi, jpegQuality, {
+          onPage: opts.onPage,
+        });
+        return { bytes: out, engine: 'image' };
+      } catch {
+        // fall through to Ghostscript
+      } finally {
+        try {
+          await renderer.destroy();
+        } catch {
+          // destroying must never mask the real result/error
+        }
+      }
+    }
+  }
   let gs: GsModuleLike;
   try {
     gs = await initGs();
@@ -280,7 +336,8 @@ export async function compressWithGhostscript(
     );
   }
   try {
-    return await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount, opts);
+    const out = await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount, opts);
+    return { bytes: out, engine: 'ghostscript' };
   } catch (err) {
     if (err instanceof FileBoundError) throw err;
     throw new FileBoundError(
@@ -288,6 +345,19 @@ export async function compressWithGhostscript(
       `Compression failed. (${err instanceof Error ? err.message : String(err)})`,
     );
   }
+}
+
+export async function compressWithGhostscript(
+  bytes: Uint8Array,
+  quality: GsQuality | GsVariant,
+  initGs: GsInitFactory,
+  opts: {
+    onPage?: (page: number) => void;
+    totalPages?: number;
+    imageOnlyRenderer?: ImageOnlyRendererFactory;
+  } = {},
+): Promise<Uint8Array> {
+  return (await compressPreset(bytes, quality, initGs, opts)).bytes;
 }
 
 /**
@@ -302,8 +372,7 @@ export async function repackLossless(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 /** Tiny PDF holding only the sampled pages, for rung estimation. */
-async function buildSamplePdf(bytes: Uint8Array, indices: number[]): Promise<Uint8Array> {
-  const src = await loadPdf(bytes);
+async function buildSamplePdf(src: PDFDocument, indices: number[]): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const pages = await doc.copyPages(src, indices);
   for (const page of pages) doc.addPage(page);
@@ -312,7 +381,12 @@ async function buildSamplePdf(bytes: Uint8Array, indices: number[]): Promise<Uin
 
 export interface SmallerResult {
   bytes: Uint8Array;
-  engine: 'original' | 'ghostscript' | 'repack';
+  /**
+   * 'ghostscript' — full-document Ghostscript pass; 'image' — the
+   * scanned-document fast path (pages rendered via PDF.js and
+   * re-encoded as JPEG, no Ghostscript interpreter involved).
+   */
+  engine: 'original' | 'ghostscript' | 'repack' | 'image';
   /** Negative when the chosen result is smaller than the original. */
   savingsBytes: number;
 }
@@ -372,6 +446,172 @@ export interface RungInfo {
   scannedWarning: boolean;
 }
 
+/* ---------------- scanned-document fast path ---------------- */
+
+/** One page rasterised by an ImageOnlyRenderer, ready to embed. */
+export interface RenderedPageImage {
+  jpeg: Uint8Array;
+  /** Page size in points at scale 1 (rotation applied by the renderer). */
+  widthPt: number;
+  heightPt: number;
+}
+
+/**
+ * Page renderer for the scanned-document fast path. The browser worker
+ * implements this with PDF.js painting into a single reused
+ * OffscreenCanvas (native JPEG decode/encode — several times faster
+ * than the Ghostscript interpreter on image-only files, and the
+ * approach every serious client-side compressor uses for scans).
+ * Implementations must release each page's pixels (canvas reset +
+ * page.cleanup()) before returning, so exactly one page raster exists
+ * at a time however long the document is.
+ */
+export interface ImageOnlyRenderer {
+  readonly pageCount: number;
+  renderPage(index: number, dpi: number, jpegQuality: number): Promise<RenderedPageImage>;
+  destroy(): void | Promise<void>;
+}
+
+export type ImageOnlyRendererFactory = (bytes: Uint8Array) => Promise<ImageOnlyRenderer>;
+
+/** Assemble a PDF of rendered page JPEGs, each page at its original point size. */
+async function buildImagePdf(
+  renderer: ImageOnlyRenderer,
+  indices: number[],
+  dpi: number,
+  jpegQuality: number,
+  opts: {
+    onPage?: (page: number) => void;
+    isCancelled?: () => boolean;
+    /** False for estimation samples (page events would mislead the UI). */
+    reportProgress?: boolean;
+  } = {},
+): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  let position = 0;
+  for (const index of indices) {
+    if (opts.isCancelled?.()) {
+      throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+    }
+    const { jpeg, widthPt, heightPt } = await renderer.renderPage(index, dpi, jpegQuality);
+    const image = await doc.embedJpg(jpeg);
+    const page = doc.addPage([widthPt, heightPt]);
+    page.drawImage(image, { x: 0, y: 0, width: widthPt, height: heightPt });
+    position += 1;
+    if (opts.reportProgress !== false) opts.onPage?.(position);
+  }
+  return doc.save();
+}
+
+function imageRungInfo(index: number, total: number, variant: GsVariant): RungInfo {
+  const dpi = effectiveDpi(variant);
+  return {
+    index,
+    total,
+    label: variantLabel(variant),
+    dpi,
+    isImageOnly: true,
+    scannedWarning: needsScannedWarning(true, dpi),
+  };
+}
+
+/**
+ * Target-size compression for image-only (scanned) documents via the
+ * fast path: sample ≤5 pages per rung (early-exit at the first rung
+ * predicted to fit), then render the full document once at the chosen
+ * rung. Same ladder, sampling and progress contract as the Ghostscript
+ * walk — only the per-page engine differs. The renderer is always
+ * destroyed, including on cancellation.
+ */
+export async function compressImageOnlyToTarget(
+  bytes: Uint8Array,
+  targetBytes: number,
+  createRenderer: ImageOnlyRendererFactory,
+  opts: {
+    onAttempt?: (attempt: TargetAttempt) => void;
+    onPage?: (page: number) => void;
+    onRung?: (rung: RungInfo) => void;
+    onSample?: (info: { samplePages: number; totalPages: number }) => void;
+    isCancelled?: () => boolean;
+  } = {},
+): Promise<TargetResult> {
+  const renderer = await createRenderer(bytes);
+  try {
+    const totalPages = renderer.pageCount;
+    if (totalPages <= 0) {
+      throw new Error('The renderer found no pages in this document.');
+    }
+    const ladder = ladderFor(true);
+    const allPages = Array.from({ length: totalPages }, (_, i) => i);
+
+    let startIndex = 0;
+    if (totalPages > SAMPLE_MIN_TOTAL_PAGES) {
+      const picks = pickSamplePages(totalPages);
+      opts.onSample?.({ samplePages: picks.length, totalPages });
+      let fitted = false;
+      for (let i = 0; i < ladder.length; i += 1) {
+        if (opts.isCancelled?.()) {
+          throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+        }
+        const { dpi, jpegQuality } = fastVariantParams(ladder[i]);
+        const sample = await buildImagePdf(renderer, picks, dpi, jpegQuality, {
+          isCancelled: opts.isCancelled,
+          reportProgress: false,
+        });
+        const estimate = estimateFullSize(sample.byteLength, picks.length, totalPages);
+        if (estimate <= targetBytes) {
+          startIndex = i;
+          fitted = true;
+          break;
+        }
+      }
+      if (!fitted) {
+        startIndex = ladder.length - 1;
+      }
+    }
+
+    const attempts: TargetAttempt[] = [];
+    const candidates: { bytes: Uint8Array; engine: SmallerResult['engine'] }[] = [];
+    for (let index = startIndex; index < ladder.length; index += 1) {
+      if (opts.isCancelled?.()) {
+        throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+      }
+      const variant = ladder[index];
+      opts.onRung?.(imageRungInfo(index, ladder.length, variant));
+      const { dpi, jpegQuality } = fastVariantParams(variant);
+      const out = await buildImagePdf(renderer, allPages, dpi, jpegQuality, {
+        onPage: opts.onPage,
+        isCancelled: opts.isCancelled,
+      });
+      const attempt: TargetAttempt = {
+        label: variantLabel(variant),
+        size: out.byteLength,
+        dpi: effectiveDpi(variant),
+      };
+      attempts.push(attempt);
+      candidates.push({ bytes: out, engine: 'image' });
+      opts.onAttempt?.(attempt);
+      if (out.byteLength <= targetBytes) {
+        return { bytes: out, reached: true, engine: 'image', attempts, isImageOnly: true };
+      }
+    }
+    const picked = pickSmaller(bytes, candidates);
+    return {
+      bytes: picked.bytes,
+      reached: picked.bytes.byteLength <= targetBytes,
+      engine: picked.engine,
+      attempts,
+      isImageOnly: true,
+    };
+  } finally {
+    try {
+      await renderer.destroy();
+    } catch {
+      // destroying must never mask the real result/error
+    }
+  }
+}
+
 /**
  * Compress toward a target byte size: walk the ladder (ladderFor —
  * the image-only ladder for scanned documents, the standard ladder
@@ -396,9 +636,16 @@ export async function compressToTarget(
     /** Fires once when a large document's estimation sample starts. */
     onSample?: (info: { samplePages: number; totalPages: number }) => void;
     isCancelled?: () => boolean;
+    /**
+     * Optional scanned-document fast path (browser worker supplies a
+     * PDF.js renderer). When present and the document is image-only,
+     * it runs first; any non-cancellation failure falls back to the
+     * Ghostscript walk below.
+     */
+    imageOnlyRenderer?: ImageOnlyRendererFactory;
   } = {},
 ): Promise<TargetResult> {
-  const probe = await probePdf(bytes);
+  const { info: probe, doc: probedDoc } = await probePdfWithDoc(bytes);
   if (probe.needsPassword) {
     throw new FileBoundError('PASSWORD_REQUIRED', PASSWORD_FIRST_MESSAGE);
   }
@@ -411,6 +658,19 @@ export async function compressToTarget(
       isImageOnly: probe.isImageOnly,
     };
   }
+  // Scanned documents take the fast path when a renderer is available:
+  // native JPEG decode/encode beats the Ghostscript interpreter by a
+  // wide margin on image-only files, and skipping initGs entirely
+  // saves the 16 MB engine's wasm startup too. Cancellation propagates;
+  // every other failure falls through to the Ghostscript walk.
+  if (probe.isImageOnly && opts.imageOnlyRenderer) {
+    try {
+      return await compressImageOnlyToTarget(bytes, targetBytes, opts.imageOnlyRenderer, opts);
+    } catch (err) {
+      if (err instanceof FileBoundError && err.code === 'CANCELLED') throw err;
+    }
+  }
+
   let gs: GsModuleLike;
   try {
     gs = await initGs();
@@ -431,16 +691,31 @@ export async function compressToTarget(
     const picks = pickSamplePages(probe.pageCount);
     opts.onSample?.({ samplePages: picks.length, totalPages: probe.pageCount });
     try {
-      const sample = await buildSamplePdf(bytes, picks);
+      // Reuse the document probePdf already parsed — re-loading a
+      // 100 MB+ file just to copy five pages out of it is seconds of
+      // pure waste on a phone CPU.
+      const sampleSource = probedDoc ?? (await loadPdf(bytes));
+      const sample = await buildSamplePdf(sampleSource, picks);
       const estimates: number[] = [];
+      let fitted = false;
       for (const variant of ladder) {
         if (opts.isCancelled?.()) {
           throw new FileBoundError('CANCELLED', 'Compression cancelled.');
         }
         const out = await runGhostscriptWithModule(gs, sample, variant, picks.length, {});
-        estimates.push(estimateFullSize(out.byteLength, picks.length, probe.pageCount));
+        const estimate = estimateFullSize(out.byteLength, picks.length, probe.pageCount);
+        estimates.push(estimate);
+        // First fitting rung wins (chooseRungIndex semantics) — stop
+        // sampling there instead of paying for the remaining rungs.
+        if (estimate <= targetBytes) {
+          startIndex = estimates.length - 1;
+          fitted = true;
+          break;
+        }
       }
-      startIndex = chooseRungIndex(estimates, targetBytes);
+      if (!fitted) {
+        startIndex = chooseRungIndex(estimates, targetBytes);
+      }
     } catch (err) {
       if (err instanceof FileBoundError && err.code === 'CANCELLED') throw err;
       // Sampling is best-effort: any failure falls back to the full walk.
