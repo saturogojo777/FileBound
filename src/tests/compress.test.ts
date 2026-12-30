@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import {
   buildGhostscriptArgs,
+  compressImageOnlyToTarget,
+  compressPreset,
   compressToTarget,
   compressWithGhostscript,
   pickSmaller,
@@ -20,8 +22,9 @@ import {
   chooseRungIndex,
   defaultTargetBytes,
 } from '../lib/compress';
+import type { GsModuleLike, ImageOnlyRenderer, ImageOnlyRendererFactory } from '../lib/compress';
 import { protectPdf } from '../lib/security';
-import { makeNoiseImagePdf, makeTextPdf, initGhostscriptNode } from './helpers';
+import { makeFakeJpeg, makeNoiseImagePdf, makeTextPdf, initGhostscriptNode } from './helpers';
 
 const pageCount = async (bytes: Uint8Array) =>
   (
@@ -350,4 +353,298 @@ describe('compressToTarget sampling (real Ghostscript-WASM)', () => {
     expect([72, 60]).toContain(res.attempts[0].dpi);
     expect(await pageCount(res.bytes)).toBe(10);
   }, 300_000);
+});
+
+/* ---------------- scanned-document fast path (fake renderer) ---------------- */
+
+function fakeRendererFactory(config: {
+  pageCount: number;
+  widthPt?: number;
+  heightPt?: number;
+  jpegBytesFor: (index: number, dpi: number, jpegQuality: number) => number;
+  onDestroy?: () => void;
+}): ImageOnlyRendererFactory {
+  return async (): Promise<ImageOnlyRenderer> => ({
+    pageCount: config.pageCount,
+    async renderPage(index, dpi, jpegQuality) {
+      return {
+        jpeg: makeFakeJpeg(100, 140, config.jpegBytesFor(index, dpi, jpegQuality)),
+        widthPt: config.widthPt ?? 612,
+        heightPt: config.heightPt ?? 792,
+      };
+    },
+    destroy() {
+      config.onDestroy?.();
+    },
+  });
+}
+
+describe('compressImageOnlyToTarget (fake renderer)', () => {
+  it('stops at the first rung that fits and destroys the renderer', async () => {
+    let destroyed = false;
+    const res = await compressImageOnlyToTarget(
+      new Uint8Array(1_000_000),
+      200_000,
+      fakeRendererFactory({
+        pageCount: 3,
+        jpegBytesFor: () => 20_000,
+        onDestroy: () => {
+          destroyed = true;
+        },
+      }),
+    );
+    expect(res.reached).toBe(true);
+    expect(res.engine).toBe('image');
+    expect(res.attempts).toHaveLength(1);
+    expect(res.attempts[0].label).toBe('200 dpi · JPEG 70');
+    expect(await pageCount(res.bytes)).toBe(3);
+    const doc = await PDFDocument.load(res.bytes.slice(0), { updateMetadata: false });
+    expect(doc.getPage(0).getSize()).toEqual({ width: 612, height: 792 });
+    expect(destroyed).toBe(true);
+  });
+
+  it('walks rungs in order until one fits, reporting page progress', async () => {
+    const pages: number[] = [];
+    const res = await compressImageOnlyToTarget(
+      new Uint8Array(1_000_000),
+      250_000,
+      fakeRendererFactory({
+        pageCount: 3,
+        jpegBytesFor: (_i, dpi, jpegQuality) =>
+          Math.round(90_000 * (dpi / 150) * (jpegQuality / 75)),
+      }),
+      { onPage: (p) => pages.push(p) },
+    );
+    expect(res.reached).toBe(true);
+    expect(res.engine).toBe('image');
+    expect(res.attempts.map((a) => a.label)).toEqual([
+      '200 dpi · JPEG 70',
+      'eBook · 150 dpi',
+      'Screen · 72 dpi',
+    ]);
+    // Three full builds × 3 pages of real progress events.
+    expect(pages).toEqual([1, 2, 3, 1, 2, 3, 1, 2, 3]);
+    expect(await pageCount(res.bytes)).toBe(3);
+  });
+
+  it('returns the smallest attempt with reached=false when nothing fits', async () => {
+    const res = await compressImageOnlyToTarget(
+      new Uint8Array(100_000),
+      1_000,
+      fakeRendererFactory({
+        pageCount: 2,
+        jpegBytesFor: (_i, dpi, jpegQuality) =>
+          Math.round(5_000 * (dpi / 150) * (jpegQuality / 75)),
+      }),
+    );
+    expect(res.reached).toBe(false);
+    expect(res.engine).toBe('image');
+    expect(res.attempts.map((a) => a.dpi)).toEqual([200, 150, 72, 60, 45, 32, 24]);
+    expect(res.bytes.byteLength).toBeLessThan(100_000);
+    expect(await pageCount(res.bytes)).toBe(2);
+  });
+
+  it('propagates cancellation mid-build and still destroys the renderer', async () => {
+    let destroyed = false;
+    let checks = 0;
+    await expect(
+      compressImageOnlyToTarget(
+        new Uint8Array(1_000_000),
+        10_000_000,
+        fakeRendererFactory({
+          pageCount: 3,
+          jpegBytesFor: () => 20_000,
+          onDestroy: () => {
+            destroyed = true;
+          },
+        }),
+        { isCancelled: () => (checks += 1) > 1 },
+      ),
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+    expect(destroyed).toBe(true);
+  });
+});
+
+describe('compressToTarget fast path (fake renderer, image-only input)', () => {
+  it('uses the fast path and never initialises Ghostscript', async () => {
+    const input = await makeNoiseImagePdf(3, 800, 800);
+    let gsCalled = false;
+    const pages: number[] = [];
+    const res = await compressToTarget(
+      input,
+      input.byteLength - 1,
+      async () => {
+        gsCalled = true;
+        throw new Error('Ghostscript must not be initialised');
+      },
+      {
+        imageOnlyRenderer: fakeRendererFactory({
+          pageCount: 3,
+          jpegBytesFor: () => 10_000,
+        }),
+        onPage: (p) => pages.push(p),
+      },
+    );
+    expect(gsCalled).toBe(false);
+    expect(res.engine).toBe('image');
+    expect(res.reached).toBe(true);
+    expect(pages).toEqual([1, 2, 3]);
+    expect(await pageCount(res.bytes)).toBe(3);
+  }, 120_000);
+
+  it('falls back to Ghostscript when the renderer cannot be created', async () => {
+    const input = await makeNoiseImagePdf(3, 800, 800);
+    const { initGs, calls, outputs } = makeFakeGs();
+    outputs.set('200:70:3', await paddedBlankPdf(3, 5_000));
+    const res = await compressToTarget(input, input.byteLength - 1, initGs, {
+      imageOnlyRenderer: async () => {
+        throw new Error('OffscreenCanvas unavailable');
+      },
+    });
+    expect(res.engine).toBe('ghostscript');
+    expect(res.reached).toBe(true);
+    expect(calls).toEqual(['200:70:3']);
+  }, 120_000);
+
+  it('preset fast path returns image-engine bytes without Ghostscript', async () => {
+    const input = await makeNoiseImagePdf(2, 800, 800);
+    let gsCalled = false;
+    const res = await compressPreset(
+      input,
+      'ebook',
+      async () => {
+        gsCalled = true;
+        throw new Error('Ghostscript must not be initialised');
+      },
+      {
+        imageOnlyRenderer: fakeRendererFactory({
+          pageCount: 2,
+          jpegBytesFor: () => 15_000,
+        }),
+      },
+    );
+    expect(gsCalled).toBe(false);
+    expect(res.engine).toBe('image');
+    expect(await pageCount(res.bytes)).toBe(2);
+  }, 120_000);
+});
+
+/* ---------------- fake Ghostscript (sampling behaviour) ---------------- */
+
+/** Blank-page PDF padded (comment bytes before %%EOF) to an exact size. */
+async function paddedBlankPdf(pages: number, sizeBytes: number): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pages; i += 1) doc.addPage([200, 200]);
+  let bytes = await doc.save({ useObjectStreams: false });
+  if (bytes.byteLength < sizeBytes) {
+    let eofAt = -1;
+    for (let i = bytes.byteLength - 5; i >= 0; i -= 1) {
+      if (
+        bytes[i] === 0x25 &&
+        bytes[i + 1] === 0x25 &&
+        bytes[i + 2] === 0x45 &&
+        bytes[i + 3] === 0x4f &&
+        bytes[i + 4] === 0x46
+      ) {
+        eofAt = i;
+        break;
+      }
+    }
+    const padLen = sizeBytes - bytes.byteLength;
+    const pad = new Uint8Array(padLen).fill(0x25);
+    pad[padLen - 1] = 0x0a;
+    const out = new Uint8Array(bytes.byteLength + padLen);
+    out.set(bytes.subarray(0, eofAt));
+    out.set(pad, eofAt);
+    out.set(bytes.subarray(eofAt), eofAt + padLen);
+    bytes = out;
+  }
+  return bytes;
+}
+
+function countPagesInBytes(bytes: Uint8Array): number {
+  const text = new TextDecoder('iso-8859-1').decode(bytes);
+  return (text.match(/\/Type\s*\/Page(?![\w])/g) ?? []).length;
+}
+
+function fakeRungKey(args: string[]): string {
+  const dpi = args.find((a) => a.startsWith('-dColorImageResolution='));
+  if (dpi) {
+    const q = args.find((a) => a.startsWith('-dJPEGQ='))?.split('=')[1];
+    return `${dpi.split('=')[1]}:${q}`;
+  }
+  return (
+    args.find((a) => a.startsWith('-dPDFSETTINGS=/'))?.slice('-dPDFSETTINGS=/'.length) ?? 'unknown'
+  );
+}
+
+function makeFakeGs() {
+  const calls: string[] = [];
+  const outputs = new Map<string, Uint8Array>();
+  let stored: Uint8Array = new Uint8Array();
+  let current: Uint8Array | null = null;
+  const initGs = async (): Promise<GsModuleLike> => ({
+    FS: {
+      writeFile(_path: string, data: Uint8Array) {
+        stored = data;
+      },
+      readFile() {
+        return current ?? stored;
+      },
+    },
+    callMain(args: string[]) {
+      const key = `${fakeRungKey(args)}:${countPagesInBytes(stored)}`;
+      calls.push(key);
+      current = outputs.get(key) ?? null;
+      if (!current) throw new Error(`fake GS: no canned output for ${key}`);
+    },
+  });
+  return { initGs, calls, outputs };
+}
+
+describe('compressToTarget sampling with fake Ghostscript', () => {
+  const tenPageText = () =>
+    makeTextPdf(Array.from({ length: 10 }, () => ({ text: 'x', width: 612, height: 792 })));
+
+  it('stops sampling at the first rung predicted to fit (early exit)', async () => {
+    const input = await tenPageText();
+    const target = input.byteLength - 500;
+    const { initGs, calls, outputs } = makeFakeGs();
+    // Sample = 5 pages; estimate = size/5*10. ebook sample at target/4
+    // estimates to target/2 <= target, so only it + one full pass run.
+    outputs.set('ebook:5', await paddedBlankPdf(5, Math.floor(target / 4)));
+    outputs.set('ebook:10', await paddedBlankPdf(10, Math.floor(target / 2)));
+    const samples: { samplePages: number; totalPages: number }[] = [];
+    const res = await compressToTarget(input, target, initGs, {
+      onSample: (info) => samples.push(info),
+    });
+    expect(samples).toEqual([{ samplePages: 5, totalPages: 10 }]);
+    expect(calls).toEqual(['ebook:5', 'ebook:10']);
+    expect(res.attempts).toHaveLength(1);
+    expect(res.attempts[0].label).toBe('eBook · 150 dpi');
+    expect(res.reached).toBe(true);
+    expect(res.engine).toBe('ghostscript');
+  });
+
+  it('samples every rung when none fits, then walks from the last rung', async () => {
+    const input = await tenPageText();
+    const { initGs, calls, outputs } = makeFakeGs();
+    for (const key of ['ebook', 'screen', '60:40', '45:28', '32:18', '24:12']) {
+      outputs.set(`${key}:5`, await paddedBlankPdf(5, 4_000));
+    }
+    outputs.set('24:12:10', await paddedBlankPdf(10, 4_000));
+    const res = await compressToTarget(input, 500, initGs, {});
+    expect(calls).toEqual([
+      'ebook:5',
+      'screen:5',
+      '60:40:5',
+      '45:28:5',
+      '32:18:5',
+      '24:12:5',
+      '24:12:10',
+    ]);
+    expect(res.attempts).toHaveLength(1);
+    expect(res.attempts[0].dpi).toBe(24);
+    expect(res.reached).toBe(false);
+  });
 });

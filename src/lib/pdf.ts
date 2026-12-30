@@ -701,10 +701,29 @@ export function isImageOnlyPdf(doc: PDFDocument): boolean {
   }
 }
 
+export interface ProbeWithDoc {
+  info: PdfInfo;
+  /**
+   * The document loaded during probing (null when a password is
+   * required). Lets callers that immediately re-open the file — e.g.
+   * compression sampling, which copyPages from the source — skip a
+   * second full parse of a potentially huge file.
+   */
+  doc: PDFDocument | null;
+}
+
 /** Probe a file without needing its password (page count may be unknown). */
-export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInfo> {
+export async function probePdfWithDoc(bytes: Uint8Array, size?: number): Promise<ProbeWithDoc> {
   const byteSize = size ?? bytes.byteLength;
   const warning = structureWarning(bytes);
+  const toInfo = (doc: PDFDocument, isEncrypted: boolean): PdfInfo => ({
+    pageCount: doc.getPageCount(),
+    isEncrypted,
+    needsPassword: false,
+    isImageOnly: isImageOnlyPdf(doc),
+    size: byteSize,
+    warning,
+  });
   try {
     const doc = await PDFDocument.load(bytes, { updateMetadata: false });
     if (doc.getPageCount() === 0) {
@@ -713,14 +732,7 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
         'That file doesn’t contain any readable pages — it is probably damaged or truncated.',
       );
     }
-    return {
-      pageCount: doc.getPageCount(),
-      isEncrypted: doc.isEncrypted,
-      needsPassword: false,
-      isImageOnly: isImageOnlyPdf(doc),
-      size: byteSize,
-      warning,
-    };
+    return { info: toInfo(doc, doc.isEncrypted), doc };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (!isPasswordErrorMessage(message)) {
@@ -734,12 +746,15 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
       doc = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
     } catch {
       return {
-        pageCount: null,
-        isEncrypted: true,
-        needsPassword: true,
-        isImageOnly: false,
-        size: byteSize,
-        warning,
+        info: {
+          pageCount: null,
+          isEncrypted: true,
+          needsPassword: true,
+          isImageOnly: false,
+          size: byteSize,
+          warning,
+        },
+        doc: null,
       };
     }
     if (doc.getPageCount() === 0) {
@@ -748,15 +763,13 @@ export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInf
         'That file doesn’t contain any readable pages — it is probably damaged or truncated.',
       );
     }
-    return {
-      pageCount: doc.getPageCount(),
-      isEncrypted: true,
-      needsPassword: false,
-      isImageOnly: isImageOnlyPdf(doc),
-      size: byteSize,
-      warning,
-    };
+    return { info: toInfo(doc, true), doc };
   }
+}
+
+/** Probe a file without needing its password (page count may be unknown). */
+export async function probePdf(bytes: Uint8Array, size?: number): Promise<PdfInfo> {
+  return (await probePdfWithDoc(bytes, size)).info;
 }
 
 export async function getPdfInfo(

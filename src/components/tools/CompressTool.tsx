@@ -69,6 +69,7 @@ interface WorkerOutcome {
 const ENGINE_LABEL: Record<SmallerResult['engine'], string> = {
   original: 'Already optimal — keeping your original file',
   ghostscript: 'Images recompressed',
+  image: 'Scanned images re-encoded',
   repack: 'Losslessly repacked',
 };
 
