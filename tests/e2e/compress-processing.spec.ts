@@ -15,7 +15,10 @@ import { fileURLToPath } from 'node:url';
  *  - noise-1mb.pdf *grows* at the eBook preset (~1.8 MB out), so the
  *    result is the unchanged original: per BUG-05 the success screen
  *    must offer no Open/Share (they would save a duplicate copy).
- *    At a 100 KB target its ladder attempts are listed in full.
+ *    At a 100 KB target the scanned fast path (image-only fixture)
+ *    reaches the target before the last rung, Ghostscript does not;
+ *    a 5 KB target is unreachable under either engine and lists the
+ *    full ladder with the not-enough message.
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = (name: string) => join(here, '..', 'fixtures', name);
@@ -74,8 +77,28 @@ test.describe('compress processing screen (device-sized)', () => {
       timeout: 15_000,
     });
     await expect(page.getByText('Compression complete')).toBeVisible({ timeout: 90_000 });
-    await expect(page.getByText(/24 dpi · JPEG 12:/)).toBeVisible();
+    // Both engines attempt the first rungs in order; the scanned fast
+    // path reaches 100 KB before the last rung while Ghostscript walks
+    // them all — assert only what is true either way (the full-ladder
+    // listing is covered by the unreachable-target test below).
+    await expect(page.getByText(/200 dpi · JPEG 70:/)).toBeVisible();
     await expect(page.getByText(/eBook · 150 dpi:/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open' })).toBeVisible();
+  });
+
+  test('target unreachable: full ladder listed with not-enough message', async ({ page }) => {
+    await page.goto('/compress/');
+    await upload(page, 'noise-1mb.pdf');
+    await page.getByRole('radio', { name: 'Target size' }).click();
+    await page.locator('select[aria-label="Target unit"]').selectOption('KB');
+    await page.locator('#cmp-target').fill('5');
+    await page.getByRole('button', { name: 'Compress', exact: true }).click();
+    await expect(page.getByText('Compression complete')).toBeVisible({ timeout: 90_000 });
+    // 5 KB is unreachable for this fixture under EITHER engine (the
+    // fast path's smallest rung and Ghostscript both land far above
+    // it), so every rung is attempted and listed.
+    await expect(page.getByText(/200 dpi · JPEG 70:/)).toBeVisible();
+    await expect(page.getByText(/24 dpi · JPEG 12:/)).toBeVisible();
     await expect(page.getByText(/not enough/).first()).toBeVisible();
   });
 
