@@ -60,6 +60,8 @@ interface CompressResponse {
   reached?: boolean;
   engine?: SmallerResult['engine'];
   attempts?: TargetAttempt[];
+  /** Engine fallback notes (diagnostics) — shown under the result. */
+  notes?: string[];
 }
 
 let gsPromise: Promise<GsModuleLike> | null = null;
@@ -309,12 +311,17 @@ self.onmessage = async (event: MessageEvent<CompressRequest>) => {
           engine: res.engine,
           attempts: res.attempts,
           isImageOnly: res.isImageOnly,
+          notes: res.notes,
         },
         [buffer],
       );
       return;
     }
-    const { bytes: out, engine } = await compressPreset(bytes, quality ?? 'ebook', initGs, {
+    const {
+      bytes: out,
+      engine,
+      notes,
+    } = await compressPreset(bytes, quality ?? 'ebook', initGs, {
       onPage: (page) => reply({ id, type: 'page', page, total: totalPages ?? null }),
       imageOnlyRenderer: createImageOnlyRenderer,
       parallelImageOnly: {
@@ -323,7 +330,7 @@ self.onmessage = async (event: MessageEvent<CompressRequest>) => {
       },
     });
     const buffer = postTransfer(out);
-    reply({ id, type: 'result', result: buffer, reached: true, engine }, [buffer]);
+    reply({ id, type: 'result', result: buffer, reached: true, engine, notes }, [buffer]);
   } catch (err) {
     reply({
       id,

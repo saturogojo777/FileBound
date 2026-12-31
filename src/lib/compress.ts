@@ -281,8 +281,36 @@ async function runGhostscriptWithModule(
  */
 export interface PresetResult {
   bytes: Uint8Array;
-  engine: 'ghostscript' | 'image';
+  engine: SmallerResult['engine'];
+  /**
+   * Human-readable engine notes (why a faster lane was skipped or
+   * failed). Surfaced in the UI under the engine label so a device
+   * run explains itself instead of failing silently to Ghostscript.
+   */
+  notes?: string[];
 }
+
+/** Stage tag attached to parallel-pool errors (drives fail-fast). */
+type StageError = Error & { stage?: 'sampling' | 'render' | 'merge' };
+
+function stageOf(err: unknown): StageError['stage'] {
+  return err instanceof Error ? (err as StageError).stage : undefined;
+}
+
+function tagStage(err: unknown, stage: NonNullable<StageError['stage']>): unknown {
+  if (err instanceof Error) (err as StageError).stage = stage;
+  return err;
+}
+
+function shortMessage(err: unknown): string {
+  const text = err instanceof Error ? err.message : String(err);
+  return text.length > 140 ? `${text.slice(0, 137)}…` : text;
+}
+
+/** Above this size the worker-side lossless repack tier is skipped:
+ *  a 100 MB+ parse+save costs minutes of memory churn to save ~nothing
+ *  on scans (Ghostscript/fast-path output dominates it anyway). */
+const REPACK_TIER_MAX_BYTES = 64 * 1024 * 1024;
 
 /**
  * Single-pass preset compression. Image-only documents take the fast
@@ -302,13 +330,24 @@ export async function compressPreset(
       createChunkProcessor: ChunkProcessorFactory;
       concurrency?: number;
     };
+    /**
+     * Include the lossless-repack tier in the Ghostscript branch
+     * (worker preset path). compressWithGhostscript opts out to keep
+     * its exact "this engine's raw output" semantics.
+     */
+    includeRepackTier?: boolean;
   } = {},
 ): Promise<PresetResult> {
   const { info: probe, doc: probedDoc } = await probePdfWithDoc(bytes);
   if (probe.needsPassword) {
     throw new FileBoundError('PASSWORD_REQUIRED', PASSWORD_FIRST_MESSAGE);
   }
+  const notes: string[] = [];
+  console.log(
+    `[filebound] preset probe: imageOnly=${probe.isImageOnly} pages=${probe.pageCount ?? '?'} bytes=${bytes.byteLength}`,
+  );
   const variant: GsVariant = typeof quality === 'string' ? { kind: 'preset', quality } : quality;
+  let skipSequential = false;
   if (
     probe.isImageOnly &&
     opts.parallelImageOnly &&
@@ -323,14 +362,39 @@ export async function compressPreset(
         opts.parallelImageOnly,
         opts,
       );
-      return { bytes: out, engine: 'image' };
-    } catch {
-      // fall through to the sequential fast path / Ghostscript
+      // Never-larger rule (Stirling): a re-encode can exceed the input
+      // for already-tight scans — the original wins then.
+      const picked = pickSmaller(bytes, [{ bytes: out, engine: 'image' }]);
+      return {
+        bytes: picked.bytes,
+        engine: picked.engine,
+        notes: notes.length ? notes : undefined,
+      };
+    } catch (err) {
+      notes.push(`Parallel chunk workers failed (${shortMessage(err)}).`);
+      if (stageOf(err) === 'merge') {
+        // Re-rendering every page sequentially would hit the same merge.
+        skipSequential = true;
+        notes.push(
+          'Sequential retry skipped: the failure happened while merging chunks, so re-rendering would waste minutes on the same error.',
+        );
+      }
+      console.log(
+        `[filebound] parallel preset failed stage=${stageOf(err) ?? 'pool'}: ${shortMessage(err)}`,
+      );
     }
   }
-  if (probe.isImageOnly && opts.imageOnlyRenderer) {
-    const renderer = await opts.imageOnlyRenderer(bytes).catch(() => null);
-    if (renderer) {
+  if (probe.isImageOnly && opts.imageOnlyRenderer && !skipSequential) {
+    let rendererError: unknown = null;
+    const renderer = await opts.imageOnlyRenderer(bytes).catch((err: unknown) => {
+      rendererError = err;
+      return null;
+    });
+    if (!renderer) {
+      notes.push(
+        `Fast renderer could not start (${shortMessage(rendererError)}); Ghostscript used instead.`,
+      );
+    } else {
       try {
         if (renderer.pageCount <= 0) {
           throw new Error('The renderer found no pages in this document.');
@@ -340,9 +404,15 @@ export async function compressPreset(
         const out = await buildImagePdfChunked(renderer, indices, dpi, jpegQuality, {
           onPage: opts.onPage,
         });
-        return { bytes: out, engine: 'image' };
-      } catch {
-        // fall through to Ghostscript
+        const picked = pickSmaller(bytes, [{ bytes: out, engine: 'image' }]);
+        return {
+          bytes: picked.bytes,
+          engine: picked.engine,
+          notes: notes.length ? notes : undefined,
+        };
+      } catch (err) {
+        notes.push(`Fast renderer failed (${shortMessage(err)}); Ghostscript used instead.`);
+        console.log(`[filebound] sequential preset failed: ${shortMessage(err)}`);
       } finally {
         try {
           await renderer.destroy();
@@ -351,6 +421,11 @@ export async function compressPreset(
         }
       }
     }
+  }
+  if (!probe.isImageOnly) {
+    notes.push(
+      'Fast path skipped: this document is not image-only (it has text/fonts, or pages that could not be verified as pure images), so Ghostscript is used.',
+    );
   }
   let gs: GsModuleLike;
   try {
@@ -361,9 +436,9 @@ export async function compressPreset(
       `The compression engine couldn’t start. (${err instanceof Error ? err.message : String(err)})`,
     );
   }
+  let gsOut: Uint8Array;
   try {
-    const out = await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount, opts);
-    return { bytes: out, engine: 'ghostscript' };
+    gsOut = await runGhostscriptWithModule(gs, bytes, variant, probe.pageCount, opts);
   } catch (err) {
     if (err instanceof FileBoundError) throw err;
     throw new FileBoundError(
@@ -371,6 +446,23 @@ export async function compressPreset(
       `Compression failed. (${err instanceof Error ? err.message : String(err)})`,
     );
   }
+  if (opts.includeRepackTier === false || bytes.byteLength > REPACK_TIER_MAX_BYTES) {
+    return { bytes: gsOut, engine: 'ghostscript', notes: notes.length ? notes : undefined };
+  }
+  // Lossless-repack tier, computed here in the worker (the bytes are
+  // already here — parsing a huge file again on the main thread was
+  // pure wasted minutes and UI freeze). Never-larger rule via
+  // pickSmaller: original wins when nothing shrinks.
+  const candidates: { bytes: Uint8Array; engine: SmallerResult['engine'] }[] = [
+    { bytes: gsOut, engine: 'ghostscript' },
+  ];
+  try {
+    candidates.push({ bytes: await repackLossless(bytes), engine: 'repack' });
+  } catch {
+    // Repack is best-effort; the Ghostscript candidate still stands.
+  }
+  const picked = pickSmaller(bytes, candidates);
+  return { bytes: picked.bytes, engine: picked.engine, notes: notes.length ? notes : undefined };
 }
 
 export async function compressWithGhostscript(
@@ -387,7 +479,8 @@ export async function compressWithGhostscript(
     };
   } = {},
 ): Promise<Uint8Array> {
-  return (await compressPreset(bytes, quality, initGs, opts)).bytes;
+  return (await compressPreset(bytes, quality, initGs, { ...opts, includeRepackTier: false }))
+    .bytes;
 }
 
 /**
@@ -459,6 +552,8 @@ export interface TargetResult {
   attempts: TargetAttempt[];
   /** True when the input was an image-only (scanned) document. */
   isImageOnly: boolean;
+  /** Engine notes (fallback reasons) — see PresetResult.notes. */
+  notes?: string[];
 }
 
 /** A ladder rung the engine is about to execute (progress UI). */
@@ -799,17 +894,26 @@ async function buildParallelImagePdf(
     ranges.push(Array.from({ length: end - start }, (_, i) => start + i));
   }
   const perChunk = ranges.map(() => 0);
-  const outputs = await mapWithConcurrency(ranges, opts.concurrency, async (indices, ci) => {
-    if (opts.isCancelled?.()) {
-      throw new FileBoundError('CANCELLED', 'Compression cancelled.');
-    }
-    const subset = await buildSamplePdf(sourceDoc, indices);
-    return processor.processChunk(subset, dpi, jpegQuality, (p) => {
-      perChunk[ci] = p;
-      opts.onPage?.(perChunk.reduce((sum, n) => sum + n, 0));
+  let outputs: Uint8Array[];
+  try {
+    outputs = await mapWithConcurrency(ranges, opts.concurrency, async (indices, ci) => {
+      if (opts.isCancelled?.()) {
+        throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+      }
+      const subset = await buildSamplePdf(sourceDoc, indices);
+      return processor.processChunk(subset, dpi, jpegQuality, (p) => {
+        perChunk[ci] = p;
+        opts.onPage?.(perChunk.reduce((sum, n) => sum + n, 0));
+      });
     });
-  });
-  return mergePdfChunks(outputs, { isCancelled: opts.isCancelled });
+  } catch (err) {
+    throw tagStage(err, 'render');
+  }
+  try {
+    return await mergePdfChunks(outputs, { isCancelled: opts.isCancelled });
+  } catch (err) {
+    throw tagStage(err, 'merge');
+  }
 }
 
 /**
@@ -845,23 +949,27 @@ async function compressImageOnlyParallelToTarget(
     if (totalPages > SAMPLE_MIN_TOTAL_PAGES) {
       const picks = pickSamplePages(totalPages);
       opts.onSample?.({ samplePages: picks.length, totalPages });
-      const sampleSubset = await buildSamplePdf(sourceDoc, picks);
-      let fitted = false;
-      for (let i = 0; i < ladder.length; i += 1) {
-        if (opts.isCancelled?.()) {
-          throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+      try {
+        const sampleSubset = await buildSamplePdf(sourceDoc, picks);
+        let fitted = false;
+        for (let i = 0; i < ladder.length; i += 1) {
+          if (opts.isCancelled?.()) {
+            throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+          }
+          const { dpi, jpegQuality } = fastVariantParams(ladder[i]);
+          const out = await processor.processChunk(sampleSubset, dpi, jpegQuality);
+          const estimate = estimateFullSize(out.byteLength, picks.length, totalPages);
+          if (estimate <= targetBytes) {
+            startIndex = i;
+            fitted = true;
+            break;
+          }
         }
-        const { dpi, jpegQuality } = fastVariantParams(ladder[i]);
-        const out = await processor.processChunk(sampleSubset, dpi, jpegQuality);
-        const estimate = estimateFullSize(out.byteLength, picks.length, totalPages);
-        if (estimate <= targetBytes) {
-          startIndex = i;
-          fitted = true;
-          break;
+        if (!fitted) {
+          startIndex = ladder.length - 1;
         }
-      }
-      if (!fitted) {
-        startIndex = ladder.length - 1;
+      } catch (err) {
+        throw tagStage(err, 'sampling');
       }
     }
 
@@ -993,6 +1101,11 @@ export async function compressToTarget(
       isImageOnly: probe.isImageOnly,
     };
   }
+  const notes: string[] = [];
+  let skipSequential = false;
+  console.log(
+    `[filebound] target probe: imageOnly=${probe.isImageOnly} pages=${probe.pageCount ?? '?'} bytes=${bytes.byteLength} target=${targetBytes}`,
+  );
   // Large scanned documents go first to the parallel chunk pool:
   // page-range subsets are cut from the already-probed document and
   // rendered concurrently, so neither the input nor the output ever
@@ -1015,6 +1128,18 @@ export async function compressToTarget(
       );
     } catch (err) {
       if (err instanceof FileBoundError && err.code === 'CANCELLED') throw err;
+      notes.push(`Parallel chunk workers failed (${shortMessage(err)}).`);
+      if (stageOf(err) === 'merge') {
+        // Re-rendering every page sequentially would hit the same merge —
+        // go straight to Ghostscript instead of burning minutes twice.
+        skipSequential = true;
+        notes.push(
+          'Sequential retry skipped: the failure happened while merging chunks, so re-rendering would waste minutes on the same error.',
+        );
+      }
+      console.log(
+        `[filebound] parallel target failed stage=${stageOf(err) ?? 'pool'}: ${shortMessage(err)}`,
+      );
     }
   }
 
@@ -1023,12 +1148,20 @@ export async function compressToTarget(
   // wide margin on image-only files, and skipping initGs entirely
   // saves the 16 MB engine's wasm startup too. Cancellation propagates;
   // every other failure falls through to the Ghostscript walk.
-  if (probe.isImageOnly && opts.imageOnlyRenderer) {
+  if (probe.isImageOnly && opts.imageOnlyRenderer && !skipSequential) {
     try {
-      return await compressImageOnlyToTarget(bytes, targetBytes, opts.imageOnlyRenderer, opts);
+      const res = await compressImageOnlyToTarget(bytes, targetBytes, opts.imageOnlyRenderer, opts);
+      return notes.length ? { ...res, notes: [...notes, ...(res.notes ?? [])] } : res;
     } catch (err) {
       if (err instanceof FileBoundError && err.code === 'CANCELLED') throw err;
+      notes.push(`Fast renderer failed (${shortMessage(err)}); Ghostscript used instead.`);
+      console.log(`[filebound] sequential target failed: ${shortMessage(err)}`);
     }
+  }
+  if (!probe.isImageOnly) {
+    notes.push(
+      'Fast path skipped: this document is not image-only (it has text/fonts, or pages that could not be verified as pure images), so Ghostscript is used.',
+    );
   }
 
   let gs: GsModuleLike;
@@ -1079,6 +1212,7 @@ export async function compressToTarget(
     } catch (err) {
       if (err instanceof FileBoundError && err.code === 'CANCELLED') throw err;
       // Sampling is best-effort: any failure falls back to the full walk.
+      notes.push(`Sample estimation failed (${shortMessage(err)}); walking the full ladder.`);
       startIndex = 0;
     }
   }
@@ -1120,6 +1254,7 @@ export async function compressToTarget(
         engine: 'ghostscript',
         attempts,
         isImageOnly: probe.isImageOnly,
+        notes: notes.length ? notes : undefined,
       };
     }
     // Always advance in order — the ladder never jumps or skips a rung.
@@ -1137,5 +1272,6 @@ export async function compressToTarget(
     engine: picked.engine,
     attempts,
     isImageOnly: probe.isImageOnly,
+    notes: notes.length ? notes : undefined,
   };
 }

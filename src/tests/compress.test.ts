@@ -784,7 +784,7 @@ interface FakeProcessorStats {
  * concurrent lanes genuinely overlap and maxInFlight is meaningful.
  * JPEG size scales with dpi/quality like a real encoder.
  */
-function fakeChunkProcessorFactory(config: { fail?: boolean } = {}): {
+function fakeChunkProcessorFactory(config: { fail?: boolean; garbageOnFull?: boolean } = {}): {
   factory: ChunkProcessorFactory;
   stats: FakeProcessorStats;
 } {
@@ -806,6 +806,9 @@ function fakeChunkProcessorFactory(config: { fail?: boolean } = {}): {
           const src = await PDFDocument.load(subsetBytes.slice(0), { updateMetadata: false });
           const n = src.getPageCount();
           stats.chunkSizes.push(n);
+          // Corrupt full-size chunks only: sampling (≤5 pages) succeeds,
+          // then the merge of garbage bytes fails — stage 'merge'.
+          if (config.garbageOnFull && n > 5) return new Uint8Array([0x25, 0x25, 0x25, 0x25]);
           const sizes = src.getPageIndices().map((i) => src.getPage(i).getSize());
           const renderer: ImageOnlyRenderer = {
             pageCount: n,
@@ -935,4 +938,57 @@ describe('parallel chunk pool (Phase 2)', () => {
       expect(doc.getPage(i).getSize().width).toBe(600 + i);
     }
   }, 180_000);
+});
+
+/* ------------- engine diagnostics + fail-fast (device feedback) ------------- */
+
+describe('engine diagnostics (2026-12-31 device feedback)', () => {
+  it('merge-stage parallel failure skips the sequential retry and notes why', async () => {
+    const input = await makeWideImagePdf(120);
+    const { factory } = fakeChunkProcessorFactory({ garbageOnFull: true });
+    let sequentialCreated = false;
+    const inner = fakeRendererFactory({ pageCount: 120, jpegBytesFor: () => 2_000 });
+    const sequential: ImageOnlyRendererFactory = async (b) => {
+      sequentialCreated = true;
+      return inner(b);
+    };
+    const { initGs, calls, outputs } = makeFakeGs();
+    outputs.set('200:70:5', await paddedBlankPdf(5, 50_000));
+    outputs.set('200:70:120', await paddedBlankPdf(120, 2_000_000));
+    const res = await compressToTarget(input, 3_000_000, initGs, {
+      parallelImageOnly: { createChunkProcessor: factory, concurrency: 2 },
+      imageOnlyRenderer: sequential,
+    });
+    expect(res.engine).toBe('ghostscript');
+    expect(sequentialCreated).toBe(false);
+    expect(calls).toContain('200:70:120');
+    const notes = (res.notes ?? []).join(' ');
+    expect(notes).toContain('Parallel chunk workers failed');
+    expect(notes).toContain('Sequential retry skipped');
+  }, 180_000);
+
+  it('text documents note why the fast path is skipped (target mode)', async () => {
+    const input = await makeTextPdf(
+      Array.from({ length: 3 }, () => ({ text: 'x', width: 612, height: 792 })),
+    );
+    const { initGs, outputs } = makeFakeGs();
+    outputs.set('ebook:3', await paddedBlankPdf(3, 1_000));
+    const res = await compressToTarget(input, input.byteLength - 1, initGs, {});
+    expect(res.engine).toBe('ghostscript');
+    expect(res.notes?.join(' ') ?? '').toContain('not image-only');
+  }, 120_000);
+
+  it('preset GS branch includes the repack tier and never returns larger output', async () => {
+    const input = await makeTextPdf(
+      Array.from({ length: 3 }, () => ({ text: 'x', width: 612, height: 792 })),
+    );
+    const { initGs, outputs } = makeFakeGs();
+    // Ghostscript "output" is deliberately far larger than the input:
+    // the worker-side repack tier (or the original) must win instead.
+    outputs.set('ebook:3', await paddedBlankPdf(3, 100_000));
+    const res = await compressPreset(input, 'ebook', initGs, {});
+    expect(['repack', 'original']).toContain(res.engine);
+    expect(res.bytes.byteLength).toBeLessThanOrEqual(input.byteLength);
+    expect(res.notes?.join(' ') ?? '').toContain('not image-only');
+  }, 120_000);
 });
