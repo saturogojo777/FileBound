@@ -158,17 +158,26 @@ async function createImageOnlyRenderer(bytes: Uint8Array): Promise<ImageOnlyRend
     disableFontFace: true,
   });
   const doc = await task.promise;
-  const canvas = new OffscreenCanvas(1, 1);
-  const ctx = canvas.getContext('2d');
-  if (!ctx || typeof canvas.convertToBlob !== 'function') {
+  let canvas!: OffscreenCanvas;
+  let ctx!: OffscreenCanvasRenderingContext2D;
+  try {
+    canvas = new OffscreenCanvas(1, 1);
+    const maybeCtx = canvas.getContext('2d');
+    if (!maybeCtx || typeof canvas.convertToBlob !== 'function') {
+      throw new Error('OffscreenCanvas 2d context is not available.');
+    }
+    ctx = maybeCtx;
+  } catch (err) {
+    // A failed setup must not leak the PDF.js loading task (and its
+    // nested worker) for the rest of the session.
     try {
       await task.destroy();
     } catch {
-      // irrelevant — we are throwing anyway
+      // already destroyed
     }
-    throw new Error('OffscreenCanvas 2d context is not available.');
+    throw err;
   }
-  console.log('[filebound] image-only fast path engaged');
+  let engagedLogged = false;
   const releaseCanvas = () => {
     canvas.width = 0;
     canvas.height = 0;
@@ -197,6 +206,10 @@ async function createImageOnlyRenderer(bytes: Uint8Array): Promise<ImageOnlyRend
           quality: jpegQuality / 100,
         });
         const jpeg = new Uint8Array(await blob.arrayBuffer());
+        if (!engagedLogged) {
+          engagedLogged = true;
+          console.log('[filebound] image-only fast path engaged');
+        }
         releaseCanvas();
         return { jpeg, widthPt: base.width, heightPt: base.height };
       } finally {

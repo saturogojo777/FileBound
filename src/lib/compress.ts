@@ -309,9 +309,12 @@ export async function compressPreset(
     const renderer = await opts.imageOnlyRenderer(bytes).catch(() => null);
     if (renderer) {
       try {
+        if (renderer.pageCount <= 0) {
+          throw new Error('The renderer found no pages in this document.');
+        }
         const { dpi, jpegQuality } = fastVariantParams(variant);
         const indices = Array.from({ length: renderer.pageCount }, (_, i) => i);
-        const out = await buildImagePdf(renderer, indices, dpi, jpegQuality, {
+        const out = await buildImagePdfChunked(renderer, indices, dpi, jpegQuality, {
           onPage: opts.onPage,
         });
         return { bytes: out, engine: 'image' };
@@ -503,6 +506,84 @@ async function buildImagePdf(
   return doc.save();
 }
 
+/**
+ * Pages per output chunk on the fast path. 50 matches the batch size
+ * Stirling-PDF itself recommends for large documents: big enough that
+ * per-chunk overhead (document headers, merge step) stays negligible,
+ * small enough that no single intermediate document — or serialization
+ * copy of one — ever approaches the size of the whole output.
+ */
+export const IMAGE_CHUNK_PAGES = 50;
+
+/**
+ * Progressively merge chunk PDFs into one document. Each chunk's bytes
+ * are released (slot nulled) before its pages are copied in and the
+ * next chunk loaded, so peak memory during the merge stays around one
+ * full output (the merged document) instead of output + all chunks +
+ * a second full copy. Cancellation is polled between chunks.
+ */
+async function mergePdfChunks(
+  chunks: Array<Uint8Array | null>,
+  opts: { isCancelled?: () => boolean } = {},
+): Promise<Uint8Array> {
+  const merged = await PDFDocument.create();
+  for (let i = 0; i < chunks.length; i += 1) {
+    if (opts.isCancelled?.()) {
+      throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+    }
+    const chunkBytes = chunks[i];
+    chunks[i] = null;
+    if (!chunkBytes) continue;
+    const src = await PDFDocument.load(chunkBytes, { updateMetadata: false });
+    const pages = await merged.copyPages(src, src.getPageIndices());
+    for (const page of pages) merged.addPage(page);
+  }
+  return merged.save();
+}
+
+/**
+ * Chunked buildImagePdf: renders the document in batches of
+ * `chunkPages`, serializing each batch separately (so the transient
+ * document + save-copy pair never exceeds one chunk), then merges the
+ * chunk PDFs. Documents within one chunk take the plain single-build
+ * path unchanged. Page progress is reported in full-document positions,
+ * exactly as the unchunked build reports it.
+ */
+async function buildImagePdfChunked(
+  renderer: ImageOnlyRenderer,
+  indices: number[],
+  dpi: number,
+  jpegQuality: number,
+  opts: {
+    onPage?: (page: number) => void;
+    isCancelled?: () => boolean;
+    reportProgress?: boolean;
+    chunkPages?: number;
+  } = {},
+): Promise<Uint8Array> {
+  const chunkPages = Math.max(1, opts.chunkPages ?? IMAGE_CHUNK_PAGES);
+  if (indices.length <= chunkPages) {
+    return buildImagePdf(renderer, indices, dpi, jpegQuality, opts);
+  }
+  const chunks: Array<Uint8Array | null> = [];
+  let reported = 0;
+  for (let start = 0; start < indices.length; start += chunkPages) {
+    if (opts.isCancelled?.()) {
+      throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+    }
+    const batch = indices.slice(start, start + chunkPages);
+    const bytes = await buildImagePdf(renderer, batch, dpi, jpegQuality, {
+      isCancelled: opts.isCancelled,
+      onPage: (p) => {
+        if (opts.reportProgress !== false) opts.onPage?.(reported + p);
+      },
+    });
+    chunks.push(bytes);
+    reported += batch.length;
+  }
+  return mergePdfChunks(chunks, { isCancelled: opts.isCancelled });
+}
+
 function imageRungInfo(index: number, total: number, variant: GsVariant): RungInfo {
   const dpi = effectiveDpi(variant);
   return {
@@ -579,7 +660,7 @@ export async function compressImageOnlyToTarget(
       const variant = ladder[index];
       opts.onRung?.(imageRungInfo(index, ladder.length, variant));
       const { dpi, jpegQuality } = fastVariantParams(variant);
-      const out = await buildImagePdf(renderer, allPages, dpi, jpegQuality, {
+      const out = await buildImagePdfChunked(renderer, allPages, dpi, jpegQuality, {
         onPage: opts.onPage,
         isCancelled: opts.isCancelled,
       });
