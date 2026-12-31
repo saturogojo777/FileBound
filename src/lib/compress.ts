@@ -1,6 +1,6 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { FileBoundError } from './errors';
-import { loadPdf, probePdf, probePdfWithDoc } from './pdf';
+import { loadPdf, probePdfWithDoc } from './pdf';
 
 export const GS_QUALITIES = ['screen', 'ebook', 'printer', 'prepress'] as const;
 export type GsQuality = (typeof GS_QUALITIES)[number];
@@ -298,13 +298,36 @@ export async function compressPreset(
     onPage?: (page: number) => void;
     totalPages?: number;
     imageOnlyRenderer?: ImageOnlyRendererFactory;
+    parallelImageOnly?: {
+      createChunkProcessor: ChunkProcessorFactory;
+      concurrency?: number;
+    };
   } = {},
 ): Promise<PresetResult> {
-  const probe = await probePdf(bytes);
+  const { info: probe, doc: probedDoc } = await probePdfWithDoc(bytes);
   if (probe.needsPassword) {
     throw new FileBoundError('PASSWORD_REQUIRED', PASSWORD_FIRST_MESSAGE);
   }
   const variant: GsVariant = typeof quality === 'string' ? { kind: 'preset', quality } : quality;
+  if (
+    probe.isImageOnly &&
+    opts.parallelImageOnly &&
+    probedDoc &&
+    probe.pageCount !== null &&
+    probe.pageCount > IMAGE_PARALLEL_MIN_PAGES
+  ) {
+    try {
+      const out = await compressImageOnlyParallelPreset(
+        probedDoc,
+        variant,
+        opts.parallelImageOnly,
+        opts,
+      );
+      return { bytes: out, engine: 'image' };
+    } catch {
+      // fall through to the sequential fast path / Ghostscript
+    }
+  }
   if (probe.isImageOnly && opts.imageOnlyRenderer) {
     const renderer = await opts.imageOnlyRenderer(bytes).catch(() => null);
     if (renderer) {
@@ -358,6 +381,10 @@ export async function compressWithGhostscript(
     onPage?: (page: number) => void;
     totalPages?: number;
     imageOnlyRenderer?: ImageOnlyRendererFactory;
+    parallelImageOnly?: {
+      createChunkProcessor: ChunkProcessorFactory;
+      concurrency?: number;
+    };
   } = {},
 ): Promise<Uint8Array> {
   return (await compressPreset(bytes, quality, initGs, opts)).bytes;
@@ -549,7 +576,7 @@ async function mergePdfChunks(
  * path unchanged. Page progress is reported in full-document positions,
  * exactly as the unchunked build reports it.
  */
-async function buildImagePdfChunked(
+export async function buildImagePdfChunked(
   renderer: ImageOnlyRenderer,
   indices: number[],
   dpi: number,
@@ -693,6 +720,222 @@ export async function compressImageOnlyToTarget(
   }
 }
 
+/* ---------------- parallel chunk processing (Phase 2) ---------------- */
+
+/**
+ * A page-range subset processor: renders one subset PDF (already cut
+ * to its page range by the dispatcher) at the given rung and returns
+ * the rebuilt subset PDF. Implementations run in worker threads;
+ * `subsetBytes` stays the caller's property — an implementation that
+ * transfers the buffer to another thread must copy it first.
+ * `onPage` reports pages completed *within this subset*.
+ */
+export interface ChunkProcessor {
+  processChunk(
+    subsetBytes: Uint8Array,
+    dpi: number,
+    jpegQuality: number,
+    onPage?: (pageInChunk: number) => void,
+  ): Promise<Uint8Array>;
+  dispose(): void | Promise<void>;
+}
+
+export type ChunkProcessorFactory = () => Promise<ChunkProcessor>;
+
+/**
+ * Above this many pages the fast path parallelizes chunk rendering
+ * across the pool; smaller documents stay on the sequential in-worker
+ * renderer, where pool startup would cost more than it saves.
+ */
+export const IMAGE_PARALLEL_MIN_PAGES = 100;
+
+/** Run `fn` over items with at most `limit` in flight; results keep input order. */
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  let failed = false;
+  const lanes = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    while (!failed) {
+      const i = next;
+      next += 1;
+      if (i >= items.length) return;
+      try {
+        results[i] = await fn(items[i], i);
+      } catch (err) {
+        failed = true;
+        throw err;
+      }
+    }
+  });
+  await Promise.all(lanes);
+  return results;
+}
+
+/**
+ * Build a full-document image PDF by cutting the source into
+ * IMAGE_CHUNK_PAGES subsets (lazily, only when a lane frees up) and
+ * rendering them through the parallel chunk processor, then merging.
+ * Page progress is the monotonic sum of per-chunk completions.
+ */
+async function buildParallelImagePdf(
+  sourceDoc: PDFDocument,
+  totalPages: number,
+  dpi: number,
+  jpegQuality: number,
+  processor: ChunkProcessor,
+  opts: {
+    onPage?: (page: number) => void;
+    isCancelled?: () => boolean;
+    concurrency: number;
+  },
+): Promise<Uint8Array> {
+  const ranges: number[][] = [];
+  for (let start = 0; start < totalPages; start += IMAGE_CHUNK_PAGES) {
+    const end = Math.min(totalPages, start + IMAGE_CHUNK_PAGES);
+    ranges.push(Array.from({ length: end - start }, (_, i) => start + i));
+  }
+  const perChunk = ranges.map(() => 0);
+  const outputs = await mapWithConcurrency(ranges, opts.concurrency, async (indices, ci) => {
+    if (opts.isCancelled?.()) {
+      throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+    }
+    const subset = await buildSamplePdf(sourceDoc, indices);
+    return processor.processChunk(subset, dpi, jpegQuality, (p) => {
+      perChunk[ci] = p;
+      opts.onPage?.(perChunk.reduce((sum, n) => sum + n, 0));
+    });
+  });
+  return mergePdfChunks(outputs, { isCancelled: opts.isCancelled });
+}
+
+/**
+ * Parallel target-size compression for image-only documents. The rung
+ * is chosen ONCE by sampling (so every chunk renders at identical
+ * quality — no patchwork), then chunks render concurrently through
+ * the pool and merge. Same ladder/progress/cancel contract as the
+ * sequential fast path; the processor is always disposed.
+ */
+async function compressImageOnlyParallelToTarget(
+  bytes: Uint8Array,
+  targetBytes: number,
+  sourceDoc: PDFDocument,
+  deps: { createChunkProcessor: ChunkProcessorFactory; concurrency?: number },
+  opts: {
+    onAttempt?: (attempt: TargetAttempt) => void;
+    onPage?: (page: number) => void;
+    onRung?: (rung: RungInfo) => void;
+    onSample?: (info: { samplePages: number; totalPages: number }) => void;
+    isCancelled?: () => boolean;
+  } = {},
+): Promise<TargetResult> {
+  const processor = await deps.createChunkProcessor();
+  try {
+    const totalPages = sourceDoc.getPageCount();
+    if (totalPages <= 0) {
+      throw new Error('The source document has no pages.');
+    }
+    const concurrency = Math.max(1, deps.concurrency ?? 2);
+    const ladder = ladderFor(true);
+
+    let startIndex = 0;
+    if (totalPages > SAMPLE_MIN_TOTAL_PAGES) {
+      const picks = pickSamplePages(totalPages);
+      opts.onSample?.({ samplePages: picks.length, totalPages });
+      const sampleSubset = await buildSamplePdf(sourceDoc, picks);
+      let fitted = false;
+      for (let i = 0; i < ladder.length; i += 1) {
+        if (opts.isCancelled?.()) {
+          throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+        }
+        const { dpi, jpegQuality } = fastVariantParams(ladder[i]);
+        const out = await processor.processChunk(sampleSubset, dpi, jpegQuality);
+        const estimate = estimateFullSize(out.byteLength, picks.length, totalPages);
+        if (estimate <= targetBytes) {
+          startIndex = i;
+          fitted = true;
+          break;
+        }
+      }
+      if (!fitted) {
+        startIndex = ladder.length - 1;
+      }
+    }
+
+    const attempts: TargetAttempt[] = [];
+    const candidates: { bytes: Uint8Array; engine: SmallerResult['engine'] }[] = [];
+    for (let index = startIndex; index < ladder.length; index += 1) {
+      if (opts.isCancelled?.()) {
+        throw new FileBoundError('CANCELLED', 'Compression cancelled.');
+      }
+      const variant = ladder[index];
+      opts.onRung?.(imageRungInfo(index, ladder.length, variant));
+      const { dpi, jpegQuality } = fastVariantParams(variant);
+      const out = await buildParallelImagePdf(sourceDoc, totalPages, dpi, jpegQuality, processor, {
+        onPage: opts.onPage,
+        isCancelled: opts.isCancelled,
+        concurrency,
+      });
+      const attempt: TargetAttempt = {
+        label: variantLabel(variant),
+        size: out.byteLength,
+        dpi: effectiveDpi(variant),
+      };
+      attempts.push(attempt);
+      candidates.push({ bytes: out, engine: 'image' });
+      opts.onAttempt?.(attempt);
+      if (out.byteLength <= targetBytes) {
+        return { bytes: out, reached: true, engine: 'image', attempts, isImageOnly: true };
+      }
+    }
+    const picked = pickSmaller(bytes, candidates);
+    return {
+      bytes: picked.bytes,
+      reached: picked.bytes.byteLength <= targetBytes,
+      engine: picked.engine,
+      attempts,
+      isImageOnly: true,
+    };
+  } finally {
+    try {
+      await processor.dispose();
+    } catch {
+      // disposing must never mask the real result/error
+    }
+  }
+}
+
+/** Parallel single-pass preset compression for image-only documents. */
+async function compressImageOnlyParallelPreset(
+  sourceDoc: PDFDocument,
+  variant: GsVariant,
+  deps: { createChunkProcessor: ChunkProcessorFactory; concurrency?: number },
+  opts: { onPage?: (page: number) => void; isCancelled?: () => boolean } = {},
+): Promise<Uint8Array> {
+  const processor = await deps.createChunkProcessor();
+  try {
+    const totalPages = sourceDoc.getPageCount();
+    if (totalPages <= 0) {
+      throw new Error('The source document has no pages.');
+    }
+    const { dpi, jpegQuality } = fastVariantParams(variant);
+    return await buildParallelImagePdf(sourceDoc, totalPages, dpi, jpegQuality, processor, {
+      onPage: opts.onPage,
+      isCancelled: opts.isCancelled,
+      concurrency: Math.max(1, deps.concurrency ?? 2),
+    });
+  } finally {
+    try {
+      await processor.dispose();
+    } catch {
+      // disposing must never mask the real result/error
+    }
+  }
+}
+
 /**
  * Compress toward a target byte size: walk the ladder (ladderFor —
  * the image-only ladder for scanned documents, the standard ladder
@@ -724,6 +967,17 @@ export async function compressToTarget(
      * Ghostscript walk below.
      */
     imageOnlyRenderer?: ImageOnlyRendererFactory;
+    /**
+     * Optional parallel chunk pool for large image-only documents
+     * (Phase 2): above IMAGE_PARALLEL_MIN_PAGES the fast path renders
+     * chunks concurrently in worker threads. Tried before the
+     * sequential renderer; any non-cancellation failure falls through
+     * the chain to the next engine.
+     */
+    parallelImageOnly?: {
+      createChunkProcessor: ChunkProcessorFactory;
+      concurrency?: number;
+    };
   } = {},
 ): Promise<TargetResult> {
   const { info: probe, doc: probedDoc } = await probePdfWithDoc(bytes);
@@ -739,6 +993,31 @@ export async function compressToTarget(
       isImageOnly: probe.isImageOnly,
     };
   }
+  // Large scanned documents go first to the parallel chunk pool:
+  // page-range subsets are cut from the already-probed document and
+  // rendered concurrently, so neither the input nor the output ever
+  // exists whole inside a pool worker. Cancellation propagates;
+  // every other failure falls through the chain.
+  if (
+    probe.isImageOnly &&
+    opts.parallelImageOnly &&
+    probedDoc &&
+    probe.pageCount !== null &&
+    probe.pageCount > IMAGE_PARALLEL_MIN_PAGES
+  ) {
+    try {
+      return await compressImageOnlyParallelToTarget(
+        bytes,
+        targetBytes,
+        probedDoc,
+        opts.parallelImageOnly,
+        opts,
+      );
+    } catch (err) {
+      if (err instanceof FileBoundError && err.code === 'CANCELLED') throw err;
+    }
+  }
+
   // Scanned documents take the fast path when a renderer is available:
   // native JPEG decode/encode beats the Ghostscript interpreter by a
   // wide margin on image-only files, and skipping initGs entirely
