@@ -1,7 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import {
   buildGhostscriptArgs,
+  buildImagePdfChunked,
   compressImageOnlyToTarget,
   compressPreset,
   compressToTarget,
@@ -22,9 +24,20 @@ import {
   chooseRungIndex,
   defaultTargetBytes,
 } from '../lib/compress';
-import type { GsModuleLike, ImageOnlyRenderer, ImageOnlyRendererFactory } from '../lib/compress';
+import type {
+  ChunkProcessorFactory,
+  GsModuleLike,
+  ImageOnlyRenderer,
+  ImageOnlyRendererFactory,
+} from '../lib/compress';
 import { protectPdf } from '../lib/security';
-import { makeFakeJpeg, makeNoiseImagePdf, makeTextPdf, initGhostscriptNode } from './helpers';
+import {
+  canvasPng,
+  makeFakeJpeg,
+  makeNoiseImagePdf,
+  makeTextPdf,
+  initGhostscriptNode,
+} from './helpers';
 
 const pageCount = async (bytes: Uint8Array) =>
   (
@@ -729,4 +742,197 @@ describe('compressImageOnlyToTarget chunking (fake renderer)', () => {
     expect(calls).toEqual(['ebook:2']);
     expect(await pageCount(res.bytes)).toBe(2);
   }, 120_000);
+});
+
+/* ---------------- parallel chunk pool (Phase 2) ---------------- */
+
+/**
+ * Image-only fixture whose page widths encode the source index
+ * (600+i pt), so merged output order can be asserted exactly across
+ * chunk boundaries. One large noise image is reused on every page
+ * (like a real scan set sharing an encoder), keeping the input
+ * multi-megabyte so target maths behaves like a real document.
+ */
+async function makeWideImagePdf(pages: number): Promise<Uint8Array> {
+  const png = canvasPng(1200, 900, (ctx) => {
+    const img = ctx.createImageData(1200, 900);
+    img.data.set(randomBytes(img.data.length));
+    ctx.putImageData(img, 0, 0);
+  });
+  const doc = await PDFDocument.create();
+  const embedded = await doc.embedPng(png);
+  for (let i = 0; i < pages; i++) {
+    const page = doc.addPage([600 + i, 800]);
+    page.drawImage(embedded, { x: 0, y: 0, width: 600 + i, height: 800 });
+  }
+  return doc.save();
+}
+
+interface FakeProcessorStats {
+  created: number;
+  disposed: number;
+  inFlight: number;
+  maxInFlight: number;
+  /** Pages per processChunk call, in completion-of-load order. */
+  chunkSizes: number[];
+}
+
+/**
+ * In-process ChunkProcessor double: behaves like the real chunk
+ * worker (parse subset → render pages to sized fake JPEGs → rebuild
+ * subset PDF) but on this thread, with a per-page async yield so
+ * concurrent lanes genuinely overlap and maxInFlight is meaningful.
+ * JPEG size scales with dpi/quality like a real encoder.
+ */
+function fakeChunkProcessorFactory(config: { fail?: boolean } = {}): {
+  factory: ChunkProcessorFactory;
+  stats: FakeProcessorStats;
+} {
+  const stats: FakeProcessorStats = {
+    created: 0,
+    disposed: 0,
+    inFlight: 0,
+    maxInFlight: 0,
+    chunkSizes: [],
+  };
+  const factory: ChunkProcessorFactory = async () => {
+    stats.created += 1;
+    return {
+      async processChunk(subsetBytes, dpi, jpegQuality, onPage) {
+        stats.inFlight += 1;
+        stats.maxInFlight = Math.max(stats.maxInFlight, stats.inFlight);
+        try {
+          if (config.fail) throw new Error('chunk pool boom');
+          const src = await PDFDocument.load(subsetBytes.slice(0), { updateMetadata: false });
+          const n = src.getPageCount();
+          stats.chunkSizes.push(n);
+          const sizes = src.getPageIndices().map((i) => src.getPage(i).getSize());
+          const renderer: ImageOnlyRenderer = {
+            pageCount: n,
+            async renderPage(index) {
+              await new Promise((r) => setTimeout(r, 0));
+              const bytes = Math.max(300, Math.round(20_000 * (dpi / 200) * (jpegQuality / 70)));
+              return {
+                jpeg: makeFakeJpeg(100, 140, bytes),
+                widthPt: sizes[index].width,
+                heightPt: sizes[index].height,
+              };
+            },
+            destroy() {},
+          };
+          const indices = Array.from({ length: n }, (_, i) => i);
+          return buildImagePdfChunked(renderer, indices, dpi, jpegQuality, { onPage });
+        } finally {
+          stats.inFlight -= 1;
+        }
+      },
+      dispose() {
+        stats.disposed += 1;
+      },
+    };
+  };
+  return { factory, stats };
+}
+
+const explodingGs = async (): Promise<never> => {
+  throw new Error('Ghostscript must not be initialised');
+};
+
+describe('parallel chunk pool (Phase 2)', () => {
+  it('renders >100-page documents concurrently, merges in order, disposes once', async () => {
+    const input = await makeWideImagePdf(120);
+    const { factory, stats } = fakeChunkProcessorFactory();
+    const pages: number[] = [];
+    const res = await compressToTarget(input, 3_000_000, explodingGs, {
+      parallelImageOnly: { createChunkProcessor: factory, concurrency: 2 },
+      onPage: (p) => pages.push(p),
+    });
+    expect(res.engine).toBe('image');
+    expect(res.reached).toBe(true);
+    expect(res.attempts.map((a) => a.label)).toEqual(['200 dpi · JPEG 70']);
+    // One processor for the whole job, lanes really overlapped, and the
+    // pool honoured the concurrency cap of 2.
+    expect(stats.created).toBe(1);
+    expect(stats.disposed).toBe(1);
+    expect(stats.maxInFlight).toBe(2);
+    // Sampling subset (≤5 pages) + full-build chunks of 50/50/20.
+    expect([...stats.chunkSizes].sort((a, b) => a - b)).toEqual([5, 20, 50, 50]);
+    // Monotonic full-document progress ending exactly at the total.
+    expect(pages.length).toBeGreaterThan(0);
+    expect(pages[pages.length - 1]).toBe(120);
+    for (let i = 1; i < pages.length; i++) expect(pages[i]).toBeGreaterThanOrEqual(pages[i - 1]);
+    // Page widths encode source index: merge order survived intact.
+    const doc = await PDFDocument.load(res.bytes.slice(0), { updateMetadata: false });
+    expect(doc.getPageCount()).toBe(120);
+    for (const i of [0, 49, 50, 99, 119]) {
+      expect(doc.getPage(i).getSize().width).toBe(600 + i);
+    }
+  }, 180_000);
+
+  it('never creates a processor at or below the parallel threshold', async () => {
+    const input = await makeWideImagePdf(60);
+    const { factory, stats } = fakeChunkProcessorFactory();
+    const res = await compressToTarget(input, input.byteLength - 1, explodingGs, {
+      parallelImageOnly: { createChunkProcessor: factory, concurrency: 2 },
+      imageOnlyRenderer: fakeRendererFactory({ pageCount: 60, jpegBytesFor: () => 2_000 }),
+    });
+    expect(res.engine).toBe('image');
+    expect(stats.created).toBe(0);
+  }, 180_000);
+
+  it('falls through to the sequential renderer when the pool fails, and disposes it', async () => {
+    const input = await makeWideImagePdf(120);
+    const { factory, stats } = fakeChunkProcessorFactory({ fail: true });
+    const res = await compressToTarget(input, input.byteLength - 1, explodingGs, {
+      parallelImageOnly: { createChunkProcessor: factory, concurrency: 2 },
+      imageOnlyRenderer: fakeRendererFactory({ pageCount: 120, jpegBytesFor: () => 2_000 }),
+    });
+    expect(res.engine).toBe('image');
+    expect(res.reached).toBe(true);
+    expect(stats.created).toBe(1);
+    expect(stats.disposed).toBe(1);
+    expect(await pageCount(res.bytes)).toBe(120);
+  }, 180_000);
+
+  it('propagates cancellation without trying other engines, and disposes', async () => {
+    const input = await makeWideImagePdf(120);
+    const { factory, stats } = fakeChunkProcessorFactory();
+    let sequentialCreated = false;
+    const sequential: ImageOnlyRendererFactory = async () => {
+      sequentialCreated = true;
+      throw new Error('sequential renderer must not be created');
+    };
+    // Flip after the sampling chunk + first full chunk have started:
+    // the third chunk's lane pickup must then raise CANCELLED.
+    await expect(
+      compressToTarget(input, 3_000_000, explodingGs, {
+        parallelImageOnly: { createChunkProcessor: factory, concurrency: 2 },
+        imageOnlyRenderer: sequential,
+        isCancelled: () => stats.chunkSizes.length >= 2,
+      }),
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+    expect(stats.disposed).toBe(1);
+    expect(sequentialCreated).toBe(false);
+  }, 180_000);
+
+  it('preset mode renders large documents through the pool as one uniform rung', async () => {
+    const input = await makeWideImagePdf(120);
+    const { factory, stats } = fakeChunkProcessorFactory();
+    const pages: number[] = [];
+    const res = await compressPreset(input, 'ebook', explodingGs, {
+      parallelImageOnly: { createChunkProcessor: factory, concurrency: 2 },
+      onPage: (p) => pages.push(p),
+    });
+    expect(res.engine).toBe('image');
+    expect(stats.created).toBe(1);
+    expect(stats.disposed).toBe(1);
+    expect(stats.maxInFlight).toBe(2);
+    expect([...stats.chunkSizes].sort((a, b) => a - b)).toEqual([20, 50, 50]);
+    expect(pages[pages.length - 1]).toBe(120);
+    const doc = await PDFDocument.load(res.bytes.slice(0), { updateMetadata: false });
+    expect(doc.getPageCount()).toBe(120);
+    for (const i of [0, 50, 119]) {
+      expect(doc.getPage(i).getSize().width).toBe(600 + i);
+    }
+  }, 180_000);
 });

@@ -20,15 +20,15 @@
 import initGhostscript from '@jspawn/ghostscript-wasm/gs.js';
 // (Vite ?url import: emits the gs.wasm URL for locateFile to stream.)
 import gsWasmUrl from '@jspawn/ghostscript-wasm/gs.wasm?url';
-// PDF.js worker for the scanned-document fast path (same ?url pattern
-// as the main thread's pdfjs-browser.ts; emitted once into dist).
-import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+// Parallel pool lanes for large scanned documents (Phase 2): each
+// lane renders one ≤50-page subset at a time in its own thread.
+import CompressChunkWorker from './compress-chunk.worker.ts?worker';
+import { createImageOnlyRenderer } from './image-renderer';
 import { compressPreset, compressToTarget } from '../lib/compress';
 import type {
+  ChunkProcessor,
   GsModuleLike,
   GsQuality,
-  ImageOnlyRenderer,
-  RenderedPageImage,
   SmallerResult,
   TargetAttempt,
 } from '../lib/compress';
@@ -96,146 +96,166 @@ function initGs(): Promise<GsModuleLike> {
   return gsPromise;
 }
 
-/* ---------------- scanned-document fast path (PDF.js renderer) ---------------- */
-
-/** Hard cap on rasterised pixels per page (~4000×4000): a poster page at
- * 300 dpi would otherwise allocate a 100 MB+ canvas and OOM the WebView. */
-const MAX_RENDER_PIXELS = 16_000_000;
-
-/** Minimal structural surface of the legacy PDF.js build we depend on. */
-interface PdfJsPageLike {
-  getViewport(options: { scale: number }): { width: number; height: number };
-  render(params: Record<string, unknown>): { promise: Promise<void> };
-  cleanup(): void;
-}
-interface PdfJsDocumentLike {
-  numPages: number;
-  getPage(pageNumber: number): Promise<PdfJsPageLike>;
-}
-interface PdfJsTaskLike {
-  promise: Promise<PdfJsDocumentLike>;
-  destroy(): Promise<void> | void;
-}
-interface PdfJsLibLike {
-  GlobalWorkerOptions: { workerSrc: string };
-  getDocument(params: Record<string, unknown>): PdfJsTaskLike;
-}
-
-let pdfJsLibPromise: Promise<PdfJsLibLike> | null = null;
-function loadPdfJsLib(): Promise<PdfJsLibLike> {
-  // Dynamic import: PDF.js (~1 MB) is only parsed when a scanned
-  // document actually takes the fast path — text PDFs never pay for it.
-  pdfJsLibPromise ??= import('pdfjs-dist/legacy/build/pdf.mjs').then((mod) => {
-    const lib = mod as unknown as PdfJsLibLike;
-    lib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-    return lib;
-  });
-  return pdfJsLibPromise;
-}
-
-/**
- * Create the ImageOnlyRenderer backed by PDF.js painting into ONE
- * reused OffscreenCanvas. Memory discipline (the boring rules that
- * keep 300-page scans from OOMing): resize the single canvas per page,
- * release its pixels (0×0) right after encoding and BEFORE pdf-lib
- * embeds the JPEG, page.cleanup() after every page, cap raster size,
- * and destroy the loading task when done. Any failure here throws and
- * the caller falls back to Ghostscript.
- */
-async function createImageOnlyRenderer(bytes: Uint8Array): Promise<ImageOnlyRenderer> {
-  if (typeof OffscreenCanvas === 'undefined') {
-    throw new Error('OffscreenCanvas is not available in this WebView.');
-  }
-  const lib = await loadPdfJsLib();
-  // Slice: PDF.js transfers the buffer to its worker, which would
-  // neuter the caller's copy (same reason lib/pdfjs.ts slices).
-  // disableFontFace: fast-path documents are proven image-only (the
-  // probe rejects any font selection), so font loading is pure waste.
-  const task = lib.getDocument({
-    data: bytes.slice(0),
-    useSystemFonts: true,
-    isEvalSupported: false,
-    disableFontFace: true,
-  });
-  const doc = await task.promise;
-  let canvas!: OffscreenCanvas;
-  let ctx!: OffscreenCanvasRenderingContext2D;
-  try {
-    canvas = new OffscreenCanvas(1, 1);
-    const maybeCtx = canvas.getContext('2d');
-    if (!maybeCtx || typeof canvas.convertToBlob !== 'function') {
-      throw new Error('OffscreenCanvas 2d context is not available.');
-    }
-    ctx = maybeCtx;
-  } catch (err) {
-    // A failed setup must not leak the PDF.js loading task (and its
-    // nested worker) for the rest of the session.
-    try {
-      await task.destroy();
-    } catch {
-      // already destroyed
-    }
-    throw err;
-  }
-  let engagedLogged = false;
-  const releaseCanvas = () => {
-    canvas.width = 0;
-    canvas.height = 0;
-  };
-  return {
-    pageCount: doc.numPages,
-    async renderPage(index: number, dpi: number, jpegQuality: number): Promise<RenderedPageImage> {
-      const page = await doc.getPage(index + 1);
-      try {
-        const base = page.getViewport({ scale: 1 });
-        let scale = dpi / 72;
-        const pixels = base.width * base.height * scale * scale;
-        if (pixels > MAX_RENDER_PIXELS) {
-          scale *= Math.sqrt(MAX_RENDER_PIXELS / pixels);
-        }
-        const viewport = page.getViewport({ scale });
-        canvas.width = Math.ceil(viewport.width);
-        canvas.height = Math.ceil(viewport.height);
-        // JPEG has no alpha: white backing keeps transparent pages
-        // (rare in scans) from encoding black, same as render.ts.
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        await page.render({ canvasContext: ctx, viewport }).promise;
-        const blob = await canvas.convertToBlob({
-          type: 'image/jpeg',
-          quality: jpegQuality / 100,
-        });
-        const jpeg = new Uint8Array(await blob.arrayBuffer());
-        if (!engagedLogged) {
-          engagedLogged = true;
-          console.log('[filebound] image-only fast path engaged');
-        }
-        releaseCanvas();
-        return { jpeg, widthPt: base.width, heightPt: base.height };
-      } finally {
-        releaseCanvas();
-        try {
-          page.cleanup();
-        } catch {
-          // already released
-        }
-      }
-    },
-    async destroy(): Promise<void> {
-      releaseCanvas();
-      try {
-        await task.destroy();
-      } catch {
-        // already destroyed
-      }
-    },
-  };
-}
+/* The PDF.js renderer lives in ./image-renderer.ts, shared with the
+ * parallel chunk workers (./compress-chunk.worker.ts). */
 
 function postTransfer(out: Uint8Array): ArrayBuffer {
   // slice(0): never transfer the engine's backing buffer directly —
   // `out` may be a view with a byteOffset into a larger HEAP buffer.
   return out.slice(0).buffer as ArrayBuffer;
+}
+
+/* ---------------- parallel chunk pool (Phase 2) ---------------- */
+
+/**
+ * Number of chunk lanes. Two is the mobile sweet spot: it roughly
+ * halves wall-clock time on the (CPU-bound, embarrassingly parallel)
+ * render/encode fast path — ~1.7–1.9× once merge/copy overhead is
+ * counted — without doubling peak memory the way 3–4 lanes on a
+ * 4 GB phone would.
+ */
+const PARALLEL_CONCURRENCY = 2;
+
+interface ChunkResponse {
+  id: string;
+  type?: 'result' | 'error' | 'page';
+  result?: ArrayBuffer;
+  error?: string;
+  /** 1-based pages completed inside this chunk's subset. */
+  pageInChunk?: number;
+}
+
+interface ChunkJob {
+  subset: Uint8Array;
+  dpi: number;
+  jpegQuality: number;
+  onPage?: (pageInChunk: number) => void;
+  resolve: (bytes: Uint8Array) => void;
+  reject: (err: unknown) => void;
+}
+
+interface ChunkLane {
+  worker: Worker;
+  busy: boolean;
+  current: ChunkJob | null;
+}
+
+/**
+ * Create the ChunkProcessor compress.ts drives for large image-only
+ * documents: a small pool of chunk workers fed by a FIFO queue. Each
+ * processChunk call copies its subset before transfer (the caller
+ * keeps ownership — the sampling loop reuses one subset across
+ * rungs) and resolves with that chunk's rebuilt PDF. A crashed lane
+ * rejects its job, which aborts the whole parallel attempt upstream
+ * (compress.ts then falls through to the sequential renderer), so
+ * lanes are never respawned — respawning into an OOM would just loop.
+ * dispose() terminates every lane and rejects anything still queued
+ * or in flight, so teardown can never hang the job.
+ */
+async function createParallelChunkProcessor(): Promise<ChunkProcessor> {
+  const lanes: ChunkLane[] = [];
+  const queue: ChunkJob[] = [];
+  let disposed = false;
+  let seq = 0;
+
+  const pump = () => {
+    if (disposed) return;
+    for (const lane of lanes) {
+      if (lane.busy) continue;
+      const job = queue.shift();
+      if (!job) return;
+      lane.busy = true;
+      lane.current = job;
+      seq += 1;
+      const id = `chunk-${seq}`;
+      // Copy first: the dispatcher retains `subset` (the estimation
+      // sample is re-rendered at several rungs), and transferring the
+      // caller's buffer would neuter it for the next call.
+      const copy = job.subset.slice(0);
+      const buffer = copy.buffer as ArrayBuffer;
+      lane.worker.postMessage({ id, pdfData: buffer, dpi: job.dpi, jpegQuality: job.jpegQuality }, [
+        buffer,
+      ]);
+    }
+  };
+
+  const spawnLane = (): ChunkLane => {
+    const worker = new CompressChunkWorker();
+    const lane: ChunkLane = { worker, busy: false, current: null };
+    worker.onmessage = (event: MessageEvent<ChunkResponse>) => {
+      const msg = event.data;
+      const job = lane.current;
+      if (msg.type === 'page') {
+        job?.onPage?.(msg.pageInChunk ?? 0);
+        return;
+      }
+      lane.busy = false;
+      lane.current = null;
+      if (!job) return;
+      if (msg.type === 'error') {
+        job.reject(new Error(msg.error ?? 'A parallel chunk failed.'));
+      } else if (msg.result) {
+        job.resolve(new Uint8Array(msg.result));
+      } else {
+        job.reject(new Error('A parallel chunk returned no data.'));
+      }
+      pump();
+    };
+    worker.onerror = () => {
+      const job = lane.current;
+      lane.busy = false;
+      lane.current = null;
+      try {
+        worker.terminate();
+      } catch {
+        // already gone
+      }
+      const at = lanes.indexOf(lane);
+      if (at >= 0) lanes.splice(at, 1);
+      job?.reject(new Error('A parallel chunk worker crashed.'));
+    };
+    return lane;
+  };
+
+  try {
+    for (let i = 0; i < PARALLEL_CONCURRENCY; i += 1) lanes.push(spawnLane());
+  } catch (err) {
+    for (const lane of lanes.splice(0)) {
+      try {
+        lane.worker.terminate();
+      } catch {
+        // already gone
+      }
+    }
+    throw err;
+  }
+
+  return {
+    processChunk(subsetBytes, dpi, jpegQuality, onPage) {
+      if (disposed) {
+        return Promise.reject(new Error('The parallel chunk processor was disposed.'));
+      }
+      return new Promise<Uint8Array>((resolve, reject) => {
+        queue.push({ subset: subsetBytes, dpi, jpegQuality, onPage, resolve, reject });
+        pump();
+      });
+    },
+    dispose() {
+      disposed = true;
+      const err = new Error('The parallel chunk processor was disposed.');
+      for (const job of queue.splice(0)) job.reject(err);
+      for (const lane of lanes.splice(0)) {
+        lane.current?.reject(err);
+        lane.current = null;
+        lane.busy = false;
+        try {
+          lane.worker.terminate();
+        } catch {
+          // already gone
+        }
+      }
+    },
+  };
 }
 
 self.onmessage = async (event: MessageEvent<CompressRequest>) => {
@@ -274,6 +294,10 @@ self.onmessage = async (event: MessageEvent<CompressRequest>) => {
             scannedWarning: rung.scannedWarning,
           }),
         imageOnlyRenderer: createImageOnlyRenderer,
+        parallelImageOnly: {
+          createChunkProcessor: createParallelChunkProcessor,
+          concurrency: PARALLEL_CONCURRENCY,
+        },
       });
       const buffer = postTransfer(res.bytes);
       reply(
@@ -293,6 +317,10 @@ self.onmessage = async (event: MessageEvent<CompressRequest>) => {
     const { bytes: out, engine } = await compressPreset(bytes, quality ?? 'ebook', initGs, {
       onPage: (page) => reply({ id, type: 'page', page, total: totalPages ?? null }),
       imageOnlyRenderer: createImageOnlyRenderer,
+      parallelImageOnly: {
+        createChunkProcessor: createParallelChunkProcessor,
+        concurrency: PARALLEL_CONCURRENCY,
+      },
     });
     const buffer = postTransfer(out);
     reply({ id, type: 'result', result: buffer, reached: true, engine }, [buffer]);
