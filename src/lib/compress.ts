@@ -362,7 +362,14 @@ export async function compressPreset(
         opts.parallelImageOnly,
         opts,
       );
-      return { bytes: out, engine: 'image', notes: notes.length ? notes : undefined };
+      // Never-larger rule (Stirling): a re-encode can exceed the input
+      // for already-tight scans — the original wins then.
+      const picked = pickSmaller(bytes, [{ bytes: out, engine: 'image' }]);
+      return {
+        bytes: picked.bytes,
+        engine: picked.engine,
+        notes: notes.length ? notes : undefined,
+      };
     } catch (err) {
       notes.push(`Parallel chunk workers failed (${shortMessage(err)}).`);
       if (stageOf(err) === 'merge') {
@@ -397,7 +404,12 @@ export async function compressPreset(
         const out = await buildImagePdfChunked(renderer, indices, dpi, jpegQuality, {
           onPage: opts.onPage,
         });
-        return { bytes: out, engine: 'image', notes: notes.length ? notes : undefined };
+        const picked = pickSmaller(bytes, [{ bytes: out, engine: 'image' }]);
+        return {
+          bytes: picked.bytes,
+          engine: picked.engine,
+          notes: notes.length ? notes : undefined,
+        };
       } catch (err) {
         notes.push(`Fast renderer failed (${shortMessage(err)}); Ghostscript used instead.`);
         console.log(`[filebound] sequential preset failed: ${shortMessage(err)}`);
