@@ -648,3 +648,85 @@ describe('compressToTarget sampling with fake Ghostscript', () => {
     expect(res.reached).toBe(false);
   });
 });
+
+/* ---------------- fast path chunking (Phase 1) ---------------- */
+
+describe('compressImageOnlyToTarget chunking (fake renderer)', () => {
+  it('builds documents over one chunk in batches and merges in order', async () => {
+    const pages: number[] = [];
+    // Per-page width encodes the source index (600+i pt) so the merged
+    // output's page order can be asserted exactly.
+    const factory: ImageOnlyRendererFactory = async () => ({
+      pageCount: 120,
+      async renderPage(index) {
+        return { jpeg: makeFakeJpeg(100, 140, 2_000), widthPt: 600 + index, heightPt: 800 };
+      },
+      destroy() {},
+    });
+    const res = await compressImageOnlyToTarget(new Uint8Array(10_000_000), 10_000_000, factory, {
+      onPage: (p) => pages.push(p),
+    });
+    expect(res.reached).toBe(true);
+    expect(res.engine).toBe('image');
+    expect(res.attempts).toHaveLength(1);
+    // Continuous full-document progress across chunk boundaries.
+    expect(pages).toHaveLength(120);
+    expect(pages[pages.length - 1]).toBe(120);
+    const doc = await PDFDocument.load(res.bytes.slice(0), { updateMetadata: false });
+    expect(doc.getPageCount()).toBe(120);
+    // Page sizes encode the source index (600+i pt): order must survive
+    // the chunk merge exactly, including across the 50-page boundary.
+    for (const i of [0, 49, 50, 99, 119]) {
+      expect(doc.getPage(i).getSize().width).toBe(600 + i);
+    }
+  });
+
+  it('propagates cancellation raised between chunk builds (merge phase)', async () => {
+    let destroyed = false;
+    let renders = 0;
+    let cancelFlag = false;
+    const factory: ImageOnlyRendererFactory = async () => ({
+      pageCount: 60,
+      async renderPage() {
+        renders += 1;
+        // 5 sample renders (first rung fits the generous target) + 60
+        // full-build renders = 65. Flip the flag after the last render
+        // so cancellation lands exactly in the merge step.
+        if (renders >= 65) cancelFlag = true;
+        return {
+          jpeg: makeFakeJpeg(100, 140, 2_000),
+          widthPt: 612,
+          heightPt: 792,
+        };
+      },
+      destroy() {
+        destroyed = true;
+      },
+    });
+    await expect(
+      compressImageOnlyToTarget(new Uint8Array(10_000_000), 10_000_000, factory, {
+        isCancelled: () => cancelFlag,
+      }),
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+    expect(destroyed).toBe(true);
+  });
+
+  it('preset fast path with a zero-page renderer falls back to Ghostscript', async () => {
+    const input = await makeNoiseImagePdf(2, 800, 800);
+    const { initGs, calls, outputs } = makeFakeGs();
+    outputs.set('ebook:2', await paddedBlankPdf(2, 5_000));
+    const zeroFactory: ImageOnlyRendererFactory = async () => ({
+      pageCount: 0,
+      async renderPage() {
+        throw new Error('must not be called for a zero-page renderer');
+      },
+      destroy() {},
+    });
+    const res = await compressPreset(input, 'ebook', initGs, {
+      imageOnlyRenderer: zeroFactory,
+    });
+    expect(res.engine).toBe('ghostscript');
+    expect(calls).toEqual(['ebook:2']);
+    expect(await pageCount(res.bytes)).toBe(2);
+  }, 120_000);
+});

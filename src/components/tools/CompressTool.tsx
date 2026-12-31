@@ -449,7 +449,7 @@ export default function CompressTool() {
         }
         const outcome = await callWorker(entry, { kind: 'preset', quality }, undefined, onPage);
         finishing();
-        candidates.push({ bytes: outcome.bytes, engine: 'ghostscript' });
+        candidates.push({ bytes: outcome.bytes, engine: outcome.engine ?? 'ghostscript' });
         const picked = pickSmaller(entry.bytes, candidates);
         const outName =
           picked.engine === 'original' ? entry.name : outputPdfName(entry.name, quality);
