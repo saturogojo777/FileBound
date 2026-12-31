@@ -1,13 +1,13 @@
-# FileBound v1.3.2 — Device Sign-Off Checklist (Oppo)
+# FileBound v1.3.3 — Device Sign-Off Checklist (Oppo)
 
-> **Purpose.** Everything in v1.3.2 (PRs 1–5, the Astro 7 upgrade and the compress
-> fast path) is proven by unit tests, CI and the
+> **Purpose.** Everything in v1.3.3 (PRs 1–5, the Astro 7 upgrade, the compress
+> fast path, chunked builds and the parallel chunk pool) is proven by unit tests, CI and the
 > Android emulator — but **not** by a human on a real phone. This checklist is
 > the remaining gate before the release is called good. Tick each item on the
 > actual device, in **both Light and Dark** mode where noted, and note anything
 > wrong with a screenshot.
 >
-> **Install:** the v1.3.2 APK from the GitHub release (`app-v1.3.2`).
+> **Install:** the v1.3.3 APK from the GitHub release (`app-v1.3.3`).
 > **Emulator evidence already exists** for Compress/Merge/Split core flows —
 > this list is only what an emulator cannot prove (real rendering, real
 > readability, real timings, real storage behaviour).
@@ -87,6 +87,11 @@
       ~7.7 min (target: under a minute). If it says "Images
       recompressed" instead, the Ghostscript fallback ran — note that
       down and report it.
+- [ ] **Parallel pool check (same 347-page file):** progress advances
+      in larger bursts than a one-page-at-a-time run (two 50-page chunks
+      render concurrently). Any pool failure must only slow the job
+      down (sequential/Ghostscript fallback) — never crash or lose
+      the file. Note the total time vs the sequential fast path.
 
 ## G. Wake lock (PR 4/5)
 
@@ -131,7 +136,7 @@
 | ------------ | ----- |
 | Device       |       |
 | Android ver. |       |
-| App version  | 1.3.2 |
+| App version  | 1.3.3 |
 | Date         |       |
 | Checked by   |       |
 
