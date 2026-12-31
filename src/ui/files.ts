@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { getPdfInfo, probePdf, toFriendlyError } from '../lib';
-import { bytesToBase64, saveBytesNative } from './save';
+import { saveBytesNativeBytes } from './save';
 import { addPersistentFile } from '../lib/persistent-files';
 
 /**
@@ -95,9 +95,16 @@ export function downloadBytes(
   // vaults the file for the persistent Files tab (BUG-04); on native
   // we vault a private copy here once the Documents save succeeds.
   if (Capacitor.isNativePlatform()) {
-    saveBytesNative(bytesToBase64(bytes), filename)
+    // Chunked writer: whole-file base64 OOMs the bridge above ~26 MB.
+    saveBytesNativeBytes(bytes, filename)
       .then((saved) => {
-        void addPersistentFile({ name: saved.name, type: mime, bytes, tool });
+        // Skip the IndexedDB vault copy for large native saves: the
+        // file already lives in Documents/FileBound (surfaced in the
+        // Files tab from the folder listing), and duplicating a
+        // 100 MB+ buffer into IDB is pure memory/disk pressure.
+        if (bytes.byteLength <= 32 * 1024 * 1024) {
+          void addPersistentFile({ name: saved.name, type: mime, bytes, tool });
+        }
       })
       .catch(() => {
         anchorDownload(bytes, filename, mime);

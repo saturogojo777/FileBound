@@ -9,6 +9,12 @@ const mocks = vi.hoisted(() => ({
     folderPath: 'Documents/FileBound',
   })),
   bytesToBase64: vi.fn(() => 'BASE64DATA'),
+  saveBytesNativeBytes: vi.fn(async () => ({
+    name: 'x.pdf',
+    uri: 'file:///x',
+    directory: 'Documents' as const,
+    folderPath: 'Documents/FileBound',
+  })),
 }));
 
 vi.mock('@capacitor/core', () => ({
@@ -18,6 +24,7 @@ vi.mock('@capacitor/core', () => ({
 vi.mock('../ui/save', () => ({
   saveBytesNative: mocks.saveBytesNative,
   bytesToBase64: mocks.bytesToBase64,
+  saveBytesNativeBytes: mocks.saveBytesNativeBytes,
 }));
 
 import { downloadBytes } from '../ui/files';
@@ -55,14 +62,17 @@ describe('downloadBytes', () => {
     const bytes = new Uint8Array([1, 2, 3]);
     downloadBytes(bytes, 'merged.pdf');
     await flush();
-    expect(mocks.bytesToBase64).toHaveBeenCalledWith(bytes);
-    expect(mocks.saveBytesNative).toHaveBeenCalledWith('BASE64DATA', 'merged.pdf');
+    // Native path uses the chunked writer with raw bytes (no whole-file
+    // base64 string through the bridge).
+    expect(mocks.saveBytesNativeBytes).toHaveBeenCalledWith(bytes, 'merged.pdf');
+    expect(mocks.bytesToBase64).not.toHaveBeenCalled();
+    expect(mocks.saveBytesNative).not.toHaveBeenCalled();
     expect(anchor.click).not.toHaveBeenCalled();
   });
 
   it('falls back to the anchor download when the native save fails', async () => {
     mocks.isNativePlatform.mockReturnValue(true);
-    mocks.saveBytesNative.mockRejectedValueOnce(new Error('disk full'));
+    mocks.saveBytesNativeBytes.mockRejectedValueOnce(new Error('disk full'));
     const { anchor, createObjectURL } = stubAnchorDom();
     downloadBytes(new Uint8Array([9]), 'x.zip', 'application/zip');
     await flush();
@@ -76,6 +86,7 @@ describe('downloadBytes', () => {
     const { anchor } = stubAnchorDom();
     downloadBytes(new Uint8Array([7, 7]), 'page.pdf');
     expect(mocks.saveBytesNative).not.toHaveBeenCalled();
+    expect(mocks.saveBytesNativeBytes).not.toHaveBeenCalled();
     expect(anchor.click).toHaveBeenCalledTimes(1);
     expect(anchor.href).toBe('blob:fake-url');
     expect(anchor.download).toBe('page.pdf');

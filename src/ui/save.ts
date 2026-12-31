@@ -1,14 +1,22 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 
-/** Bytes → base64 for Filesystem.writeFile, chunked to avoid arg limits. */
+/**
+ * Bytes → base64 for Filesystem.writeFile. Encodes in slices and
+ * joins (chunk length is a multiple of 3, so base64 groups never
+ * straddle a boundary) instead of building one giant binary string
+ * first — same output, far less GC churn on multi-megabyte files.
+ */
 export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  const CHUNK = 0x8000;
+  const CHUNK = 3 * 16384;
+  const parts: string[] = [];
   for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+    const slice = bytes.subarray(i, Math.min(bytes.length, i + CHUNK));
+    let binary = '';
+    for (let j = 0; j < slice.length; j += 1) binary += String.fromCharCode(slice[j]);
+    parts.push(btoa(binary));
   }
-  return btoa(binary);
+  return parts.join('');
 }
 import { Share } from '@capacitor/share';
 import { nextSavedName } from '../lib/download';
@@ -118,6 +126,90 @@ export async function saveBytesNative(dataBase64: string, name: string): Promise
       };
     } catch (err) {
       lastError = err;
+    }
+  }
+  const detail = lastError instanceof Error ? lastError.message : String(lastError ?? '');
+  throw new Error(`Could not save the file on this device.${detail ? ` (${detail})` : ''}`);
+}
+
+/** Bytes per bridge crossing for large native saves (multiple of 3). */
+const NATIVE_WRITE_CHUNK_BYTES = 3 * 1024 * 1024;
+
+/**
+ * Chunked variant of saveBytesNative for large outputs. A whole-file
+ * base64 string through Filesystem.writeFile crashes Android with
+ * OutOfMemoryError above ~26 MB (capacitor#6624: JS string + bridge
+ * JSON copy + native decode against a ~256 MB heap growth limit).
+ * Writing in 3 MiB slices (writeFile, then appendFile) bounds every
+ * bridge crossing to ~4 MB of base64 on both sides. Same targets,
+ * unique naming and share-sheet behaviour as saveBytesNative.
+ */
+export async function saveBytesNativeBytes(
+  data: Uint8Array,
+  name: string,
+): Promise<NativeSaveResult> {
+  try {
+    await Filesystem.requestPermissions();
+  } catch {
+    /* fallback below still applies */
+  }
+  const targets = [
+    {
+      directory: Directory.Documents,
+      label: 'Documents' as const,
+      folderPath: 'Documents/FileBound',
+    },
+    {
+      directory: Directory.External,
+      label: 'External' as const,
+      folderPath: `Android/data/${APP_ID}/files/FileBound`,
+    },
+  ];
+  let lastError: unknown = null;
+  for (const target of targets) {
+    let path: string | null = null;
+    try {
+      const finalName = await uniquePathIn(target.directory, name);
+      path = `FileBound/${finalName}`;
+      const total = data.byteLength;
+      const firstEnd = Math.min(total, NATIVE_WRITE_CHUNK_BYTES);
+      await Filesystem.writeFile({
+        path,
+        data: bytesToBase64(data.subarray(0, firstEnd)),
+        directory: target.directory,
+        recursive: true,
+      });
+      for (let offset = firstEnd; offset < total; offset += NATIVE_WRITE_CHUNK_BYTES) {
+        const end = Math.min(total, offset + NATIVE_WRITE_CHUNK_BYTES);
+        await Filesystem.appendFile({
+          path,
+          data: bytesToBase64(data.subarray(offset, end)),
+          directory: target.directory,
+        });
+      }
+      const saved = await Filesystem.stat({ path, directory: target.directory });
+      try {
+        await Share.share({ title: finalName, url: saved.uri });
+      } catch {
+        /* share sheet dismissed — the file is saved regardless */
+      }
+      return {
+        name: finalName,
+        uri: saved.uri,
+        directory: target.label,
+        folderPath: target.folderPath,
+      };
+    } catch (err) {
+      lastError = err;
+      // Remove a partially written file so a failed chunk sequence
+      // never leaves a corrupt PDF in the user's folder.
+      if (path) {
+        try {
+          await Filesystem.deleteFile({ path, directory: target.directory });
+        } catch {
+          /* nothing to clean up */
+        }
+      }
     }
   }
   const detail = lastError instanceof Error ? lastError.message : String(lastError ?? '');
