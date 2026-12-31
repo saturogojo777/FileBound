@@ -359,7 +359,7 @@ const STR = {
   aboutSub: 'Free & open source (AGPL-3.0)',
   privacy: 'Privacy',
   privacySub: 'Nothing ever uploads — read how',
-  versionLine: 'FileBound 1.3.3 · Made to never upload',
+  versionLine: 'FileBound 1.3.4 · Made to never upload',
   backAria: 'Back to all tools',
   loadingTool: 'Loading tool…',
   splashTagline: 'Your desk, in your pocket.',
